@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { InvalidSample, type MatchSample } from "../../domain/collection-match";
-import { augmentSlotsOf, type LcuGame } from "../lcu/match-mapper";
+import { augmentSlotsOf, itemSlotsOf, type LcuGame } from "../lcu/match-mapper";
 
 export function accountRef(puuid: string): string {
   return createHash("sha256").update(puuid).digest("hex");
@@ -15,10 +15,14 @@ export function lcuSample(raw: unknown, owner?: string) {
     throw new InvalidSample("identities");
   }
   const accounts = new Set<string>();
+  const byParticipant = new Map<number, string>();
   for (const identity of game.participantIdentities ?? []) {
     const puuid = identity?.player?.puuid;
-    if (typeof puuid === "string" && puuid.trim() && ids.has(identity.participantId)) {
-      accounts.add(accountRef(puuid.trim()));
+    const participantId = identity.participantId;
+    if (typeof puuid === "string" && puuid.trim() && typeof participantId === "number" && ids.has(participantId)) {
+      const ref = accountRef(puuid.trim());
+      accounts.add(ref);
+      byParticipant.set(participantId, ref);
     }
   }
   if (owner && !accounts.has(owner)) throw new InvalidSample("owner-unverified");
@@ -40,7 +44,12 @@ export function lcuSample(raw: unknown, owner?: string) {
         teamId: row.teamId ?? 0,
         championId: row.championId ?? 0,
         win: win === true || win === "win",
+        account: byParticipant.get(row.participantId ?? 0) ?? null,
         augments: slots.map(value => value == null || value === 0 ? null : value),
+        items: itemSlotsOf(stats).map(value => {
+          const id = Number(value);
+          return Number.isFinite(id) && id > 0 ? id : null;
+        }),
       };
     }),
   };

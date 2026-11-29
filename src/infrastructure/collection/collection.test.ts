@@ -21,7 +21,10 @@ function game(id: number, version = "16.22.1", accounts = ["a", "b"]) {
     participantIdentities: accounts.map((puuid, i) => ({ participantId: i + 1, player: { puuid } })),
     participants: Array.from({ length: 10 }, (_, i) => ({
       participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: 1 + i,
-      stats: { win: i < 5, playerAugment1: 12, playerAugment2: 0, playerAugment3: 13 },
+      stats: {
+        win: i < 5, playerAugment1: 12, playerAugment2: 0, playerAugment3: 13,
+        item0: 3006, item1: 0, item6: 3340,
+      },
     })),
   };
 }
@@ -121,6 +124,10 @@ describe("LCU chain", () => {
     expect(request).toHaveBeenCalledTimes(4);
     request.mockRejectedValueOnce(new LcuHttpError(404));
     expect(await source.history(source.owner, 0)).toBeNull();
+    request.mockRejectedValueOnce(new LcuHttpError(400));
+    expect(await source.history(source.owner, 0)).toBeNull();
+    request.mockRejectedValueOnce(new LcuHttpError(500));
+    expect(await source.history(source.owner, 0)).toBeNull();
   });
 
   it("uses the configured interval and can pause a waiting request without sending it", async () => {
@@ -179,15 +186,26 @@ describe("local match collection", () => {
       });
       expect(store.stats("16.22").games).toBe(2);
       expect(store.stats("16.22").augments).toContainEqual({ champion: 1, augment: 13, holders: 2 });
+      expect(store.stats("16.22").items).toContainEqual({ champion: 1, item: 3006, holders: 2 });
       expect(store.stats("16.23").games).toBe(1);
+      expect(store.latestPatch()).toBe("16.22");
+      expect(store.rates("16.22").champions).toContainEqual({ champion: 1, appearances: 2, wins: 2 });
+      expect(store.rates("16.22").augments).toContainEqual({ augment: 13, holders: 20, wins: 10, matches: 2 });
+      expect(store.rates("16.22").championAugments).toContainEqual({
+        champion: 1, augment: 13, holders: 2, wins: 2, matches: 2,
+      });
       const repeat = store.start("archive", dir, accountRef("b"));
       await collectMatches(source, store, repeat);
-      expect(store.progress().run).toMatchObject({ added: 0, duplicates: 3 });
+      expect(store.progress().run).toMatchObject({ added: 0, duplicates: 0, repeated_refs: 2 });
     } finally { store.close(); }
     const check = new sqlite!.DatabaseSync(file);
     try {
       expect(check.prepare("SELECT slot FROM augments WHERE game_id=2 AND participant=1 ORDER BY slot").all())
         .toEqual([{slot: 1}, {slot: 3}]);
+      expect(check.prepare("SELECT slot,item FROM items WHERE game_id=2 AND participant=1 ORDER BY slot").all())
+        .toEqual([{slot: 1, item: 3006}, {slot: 7, item: 3340}]);
+      expect(check.prepare("SELECT account_ref FROM players WHERE game_id=2 AND participant=1").get()?.account_ref)
+        .toBe(accountRef("b"));
       expect(check.prepare("SELECT * FROM jobs").all()).toEqual([]);
       expect(check.prepare("SELECT seed FROM run").get()?.seed).toBe("");
     } finally { check.close(); }
@@ -206,9 +224,33 @@ describe("local match collection", () => {
     expect((await source.detail(1))?.accounts).toEqual([]);
     read.mockResolvedValueOnce(game(1, "16.22", ["other"]));
     await expect(source.detail(1)).rejects.toThrow("owner-unverified");
+    read.mockRejectedValueOnce(new LcuHttpError(400));
+    expect(await source.detail(1)).toBeNull();
+    read.mockRejectedValueOnce(new LcuHttpError(500));
+    expect(await source.detail(1)).toBeNull();
     for (const status of [401, 403, 429]) {
       read.mockRejectedValueOnce(new LcuHttpError(status, "5"));
       await expect(source.detail(1)).rejects.toMatchObject({status});
+    }
+  });
+
+  it.skipIf(!sqlite)("opens queued matches before more histories", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      const db = new sqlite!.DatabaseSync(file);
+      try {
+        db.exec("PRAGMA busy_timeout=5000");
+        db.prepare("INSERT INTO jobs(kind,ref,page) VALUES('detail','99',0)").run();
+      } finally {
+        db.close();
+      }
+      expect(store.next(run)?.kind).toBe("detail");
+    } finally {
+      store.close();
     }
   });
 
@@ -226,10 +268,88 @@ describe("local match collection", () => {
     } finally { store.close(); }
     const reopened = new SqliteCollectionStore(file);
     try {
-      expect(() => reopened.reserveRequest()).toThrow("대기");
+      expect(reopened.reserveRequest()).toBeGreaterThan(0);
+      expect(reopened.progress().intervalMs).toBe(10);
+      expect(reopened.relaxInterval(500)).toBe(true);
+      expect(reopened.progress().intervalMs).toBe(500);
+      expect(reopened.relaxInterval(500)).toBe(false);
       reopened.abandon();
       expect(reopened.progress()).toMatchObject({ pending: 0, run: { state: "abandoned" } });
     } finally { reopened.close(); }
+  });
+
+  it.skipIf(!sqlite)("counts a repeated augment slot once in published rates", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const raw = game(1);
+    for (const row of raw.participants) {
+      row.stats.playerAugment1 = 13;
+      row.stats.playerAugment2 = 13;
+      row.stats.playerAugment3 = 13;
+    }
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
+      store.complete(store.next(run)!, {
+        type: "match", sample: lcuSample(raw).sample, patch: "16.22", accounts: [],
+      });
+      expect(store.rates("16.22").augments).toEqual([{ augment: 13, holders: 10, wins: 5, matches: 1 }]);
+      expect(store.rates("16.22").championAugments).toContainEqual({
+        champion: 1, augment: 13, holders: 1, wins: 1, matches: 1,
+      });
+    } finally { store.close(); }
+  });
+
+  it.skipIf(!sqlite)("fills augment match counts from a version 7 database", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
+      store.complete(store.next(run)!, {
+        type: "match", sample: lcuSample(game(1)).sample, patch: "16.22", accounts: [],
+      });
+    } finally { store.close(); }
+    const raw = new sqlite!.DatabaseSync(file);
+    try {
+      raw.exec("UPDATE rate_augments SET matches=0; PRAGMA user_version=7");
+    } finally { raw.close(); }
+    const migrated = new SqliteCollectionStore(file);
+    try {
+      expect(migrated.rates("16.22").augments).toContainEqual({ augment: 13, holders: 10, wins: 5, matches: 1 });
+    } finally { migrated.close(); }
+  });
+
+  it.skipIf(!sqlite)("rebuilds rate tables from a version 6 database", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
+      store.complete(store.next(run)!, {
+        type: "match", sample: lcuSample(game(1)).sample, patch: "16.22", accounts: [],
+      });
+    } finally { store.close(); }
+    const raw = new sqlite!.DatabaseSync(file);
+    try {
+      raw.exec(`DROP TABLE rate_patches; DROP TABLE rate_champions;
+        DROP TABLE rate_augments; DROP TABLE rate_champion_augments; PRAGMA user_version=6`);
+    } finally { raw.close(); }
+    const migrated = new SqliteCollectionStore(file);
+    try {
+      expect(migrated.latestPatch()).toBe("16.22");
+      expect(migrated.rates("16.22")).toMatchObject({
+        games: 1,
+        champions: expect.arrayContaining([{ champion: 1, appearances: 1, wins: 1 }]),
+        augments: expect.arrayContaining([{ augment: 13, holders: 10, wins: 5, matches: 1 }]),
+      });
+    } finally { migrated.close(); }
   });
 
   it("rejects incomplete, mismatched, and non-KR samples before publishing statistics", () => {
@@ -237,7 +357,11 @@ describe("local match collection", () => {
     for (const changed of [
       { gameId: 2 }, { platform: "JP1" }, { queueId: 450 }, { mode: "ARAM" }, { version: "" },
       { players: sample.players.slice(1) }, { players: Array(10).fill(sample.players[0]) },
+      { players: sample.players.map((row) => ({ ...row, items: row.items.slice(0, 1) })) },
     ]) expect(() => samplePatch({ ...sample, ...changed }, 1)).toThrow();
+    expect(sample.players[0]?.items).toEqual([3006, null, null, null, null, null, 3340]);
+    expect(sample.players[0]?.account).toBe(accountRef("a"));
+    expect(sample.players[2]?.account).toBeNull();
     const raw = game(1);
     expect(() => lcuSample({ ...raw, participants: [{ ...raw.participants[0], stats: {playerAugment1: 1} }] }))
       .toThrow("outcome");
