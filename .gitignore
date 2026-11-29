@@ -8,3 +8,4 @@ api_key.txt
 secrets/aramgg-key.txt
 secrets/collector-alert.json
 .cursor/
+*.sqlite
