@@ -5,6 +5,10 @@ import * as lcu from "../lcu/request";
 import * as lockfile from "../lcu/lockfile";
 import { connectCollectionLcu } from "./lcu-session";
 
+vi.mock("timers/promises", () => ({
+  setTimeout: () => Promise.resolve(),
+}));
+
 afterEach(() => vi.restoreAllMocks());
 
 describe("collection LCU session", () => {
@@ -26,5 +30,16 @@ describe("collection LCU session", () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(budget.relaxInterval).toHaveBeenCalledWith(FALLBACK_SCOPE_INTERVAL_MS);
     expect(budget.blockUntil).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries an LCU timeout on the same request", async () => {
+    vi.spyOn(lockfile, "readLockfile").mockResolvedValue({ port: 1, password: "fixture" });
+    const request = vi.spyOn(lcu, "lcuRequest")
+      .mockRejectedValueOnce(new Error("LCU timeout"))
+      .mockResolvedValue({ puuid: "seed" });
+    const budget = { reserveRequest: vi.fn(() => 0), blockUntil: vi.fn() };
+    const session = await connectCollectionLcu(budget);
+    expect(session.puuid).toBe("seed");
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });
