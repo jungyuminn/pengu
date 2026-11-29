@@ -4,7 +4,7 @@ let matchFitSeq = 0;
 
 function paintMatchIfChanged(state, gameId) {
   const match = findHomeMatch(state, gameId);
-  const key = [gameId, match?.players?.length ?? 0, match?.durationSec ?? 0, match?.kda ?? ""].join("|");
+  const key = [gameId, match?.players?.length ?? 0, match?.durationSec ?? 0, match?.kda ?? "", state?.snapshot?.syncedAt ?? ""].join("|");
   const pane = document.querySelector("#championDetail");
   if (key === paintedMatchKey && pane.querySelector("[data-match-root]")) return;
   const switched = paintedMatchId != null && paintedMatchId !== gameId;

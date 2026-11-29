@@ -61,9 +61,11 @@ function highlightMatch(scrollTo = false) {
 
 function metaHeadHtml(home) {
   const patch = String(home.patchLabel ?? "").trim();
-  if (!patch) return "";
+  const count = String(home.sampleLabel ?? "").trim();
+  const line = [patch, count].filter(Boolean).join(" · ");
+  if (!line) return "";
   return `<header class="home-head">
-    <p class="home-patch">${escapeHtml(patch)}</p>
+    <p class="home-patch">${escapeHtml(line)}</p>
     <h1>이번 패치 메타</h1>
   </header>`;
 }

@@ -28,9 +28,13 @@
   background: #f0a020;
 }
 
-.tier-mark.t4,
-.tier-mark.unknown {
+.tier-mark.t4 {
   background: #6b7280;
+}
+
+.tier-mark.t5,
+.tier-mark.unknown {
+  background: #4b5563;
 }
 
 .hero-portrait .tier-mark {

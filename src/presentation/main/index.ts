@@ -10,7 +10,7 @@ if (process.platform === "win32") {
 }
 import { resolveApiKey } from "../../application/api-key";
 import { dataRefreshLabel } from "../../application/data-refresh-label";
-import { championBuildLabel, matchHistoryLabel, statsSyncLabel } from "../../application/sync-progress";
+import { championBuildLabel, localStatsLabel, matchHistoryLabel, statsSyncLabel } from "../../application/sync-progress";
 import { resolveOverlay } from "../../application/resolve-overlay";
 import type { AppSettings } from "../../application/ports";
 import { asThemeMode, windowBackground } from "../../domain/theme";
@@ -150,26 +150,45 @@ if (!app.requestSingleInstanceLock()) {
 
   const runSync = async (force: boolean, deepMayhem = false): Promise<UiState> => {
     const settings = await services.settings.read();
+    if (settings.statsSource === "local") {
+      say(localStatsLabel());
+      await services.publishLocal.execute();
+      services.overlayCycle.forgetBuilds();
+      const snapshot = await services.cache.read();
+      if (!snapshot || snapshot.source !== "local") {
+        return pushState("로컬 수집 통계를 적용하지 못했습니다.");
+      }
+      say(matchHistoryLabel());
+      await refreshMayhem(deepMayhem);
+      return pushState(dataRefreshLabel(snapshot.syncedAt, snapshot.patch, snapshot.games));
+    }
     const apiKey = resolveApiKey(settings.apiKey, services.bundledKey);
     if (!apiKey) {
       return pushState("내장 통계 키가 없습니다.");
     }
     say(statsSyncLabel());
     const result = await services.createSync(apiKey).execute(force);
-    await services.hydrate.execute((done, total) => say(championBuildLabel(done, total)), force);
+    await services.hydrate.execute((done, total) => say(championBuildLabel(done, total)));
     say(matchHistoryLabel());
-    await refreshMayhem(force || deepMayhem);
-    return pushState(dataRefreshLabel(result.snapshot.syncedAt, result.snapshot.patch));
+    await refreshMayhem(deepMayhem);
+    return pushState(dataRefreshLabel(result.snapshot.syncedAt, result.snapshot.patch, result.snapshot.games));
+  };
+
+  let syncGate = Promise.resolve();
+  const requestSync = (force: boolean, deepMayhem = false): Promise<UiState> => {
+    const started = syncGate.then(async () => {
+      try {
+        return await runSync(force, deepMayhem);
+      } catch (error) {
+        return pushState(error instanceof Error ? error.message : "통계 동기화에 실패했습니다.");
+      }
+    });
+    syncGate = started.then(() => undefined, () => undefined);
+    return started;
   };
 
   ipcMain.handle("pengu:get-state", () => pushState());
-  ipcMain.handle("pengu:sync", async () => {
-    try {
-      return await runSync(true, true);
-    } catch (error) {
-      return pushState(error instanceof Error ? error.message : "통계 동기화에 실패했습니다.");
-    }
-  });
+  ipcMain.handle("pengu:sync", () => requestSync(true));
   ipcMain.handle("pengu:save-api-key", async (_event, apiKey: string) => {
     const current = await services.settings.read();
     const next: AppSettings = { ...current, apiKey };
@@ -189,6 +208,11 @@ if (!app.requestSingleInstanceLock()) {
     await services.settings.write({ ...current, theme: next });
     settingsWindow.setBackgroundColor(windowBackground(next));
     return pushState();
+  });
+  ipcMain.handle("pengu:set-stats-source", async (_event, source: string) => {
+    const current = await services.settings.read();
+    await services.settings.write({ ...current, statsSource: source === "local" ? "local" : "aramgg" });
+    return requestSync(true);
   });
   ipcMain.handle("pengu:champion-detail", async (_event, championId: number) => {
     return services.loadChampionDetail.execute(Number(championId));
@@ -256,11 +280,7 @@ if (!app.requestSingleInstanceLock()) {
   void services.championCatalog.warm();
   void services.gearNames.fetch();
   void services.augmentIcons.fetch();
-  try {
-    await runSync(false, true);
-  } catch (error) {
-    await pushState(error instanceof Error ? error.message : "통계 동기화에 실패했습니다.");
-  }
+  await requestSync(false);
 
   let homeTicks = 0;
   let tickBusy = false;

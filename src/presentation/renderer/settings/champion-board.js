@@ -22,9 +22,10 @@ function paintBoard(state) {
   latestTiers = state.tiers ?? [];
   preloadIcons(latestTiers.flatMap((group) => group.champions.map((item) => item.iconUrl)));
   const stamp = state.snapshot?.syncedAt ?? "";
-  if (!(stamp && stamp === paintedAt)) {
+  if (stamp !== paintedAt) {
     paintedAt = stamp;
     renderList();
+    if (stamp && selectedId != null) void openChampion(selectedId, false, true);
   }
   paintMeIfChanged(state);
   if (selectedMatchId != null) paintMatchIfChanged(state, selectedMatchId);
@@ -125,7 +126,7 @@ function paintHomeIfChanged(state) {
 
 function homeKey(state) {
   const home = state?.home ?? {};
-  return [home.patch, home.patchLabel, home.metaChampions?.[0]?.id, home.metaAugments?.[0]?.id].join("|");
+  return [state?.snapshot?.syncedAt, home.patch, home.patchLabel, home.sampleGames, home.metaChampions?.[0]?.id, home.metaAugments?.[0]?.id].join("|");
 }
 
 function openMatch(gameId) {
@@ -150,12 +151,12 @@ function followPlayingChampion(id) {
   void openChampion(next, false);
 }
 
-async function openChampion(id, toggleHome = true) {
+async function openChampion(id, toggleHome = true, force = false) {
   if (toggleHome && selectedId === id) {
     showHome();
     return;
   }
-  if (!toggleHome && selectedId === id) return;
+  if (!toggleHome && selectedId === id && !force) return;
   const seq = ++requestSeq;
   selectedId = id;
   selectedMatchId = null;
@@ -357,7 +358,11 @@ function augmentSections(detail) {
   return `<section class="section">
     <div class="rarity-grid">
       ${RARITY_COLUMNS.map(([rarity, title]) => {
-        const rows = detail.augments.filter((row) => row.rarity === rarity).slice(0, 10);
+        const rows = detail.augments
+          .filter((row) => row.rarity === rarity)
+          .slice()
+          .sort(compareAugmentRows)
+          .slice(0, 10);
         return `<div class="rarity-col ${rarity}">
           <h2>${title}</h2>
           <div class="aug-list">${rows.length ? rows.map(augmentRow).join("") : `<p class="empty">-</p>`}</div>
@@ -373,6 +378,14 @@ function trioRow(trio) {
     ? pieces.map((item) => `<span class="trio-aug"${tipAttr(item.description)}>${icon(item.iconUrl, item.name)}<span>${escapeHtml(item.name)}</span></span>`).join("")
     : escapeHtml((trio.names ?? []).join(" · "));
   return `<div class="trio">${body}<span class="rates">${pct(trio.winRate)}</span></div>`;
+}
+
+function compareAugmentRows(left, right) {
+  const grade = (tierNumber(left.grade) ?? 9) - (tierNumber(right.grade) ?? 9);
+  if (grade !== 0) return grade;
+  const wins = (right.winRate ?? Number.NEGATIVE_INFINITY) - (left.winRate ?? Number.NEGATIVE_INFINITY);
+  if (wins !== 0) return wins;
+  return (right.pickRate ?? Number.NEGATIVE_INFINITY) - (left.pickRate ?? Number.NEGATIVE_INFINITY);
 }
 
 function augmentRow(row) {

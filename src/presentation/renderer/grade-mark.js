@@ -3,6 +3,7 @@ function tierNumber(grade) {
   if (grade === "A") return 2;
   if (grade === "B") return 3;
   if (grade === "C") return 4;
+  if (grade === "D") return 5;
   return null;
 }
 

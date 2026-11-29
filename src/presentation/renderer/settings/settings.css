@@ -344,6 +344,13 @@ button:disabled {
   cursor: default;
 }
 
+button#sync {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 button#preview {
   background: var(--surface-hover);
   color: var(--text);
