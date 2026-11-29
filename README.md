@@ -25,11 +25,13 @@
   <img src="https://img.shields.io/badge/A-2bb673?style=for-the-badge" alt="A" />
   <img src="https://img.shields.io/badge/B-f0a020?style=for-the-badge" alt="B" />
   <img src="https://img.shields.io/badge/C-6b7280?style=for-the-badge" alt="C" />
+  <img src="https://img.shields.io/badge/D-4b5563?style=for-the-badge" alt="D" />
   &nbsp;
   <img src="https://img.shields.io/badge/1-3d7eff?style=for-the-badge" alt="1" />
   <img src="https://img.shields.io/badge/2-2bb673?style=for-the-badge" alt="2" />
   <img src="https://img.shields.io/badge/3-f0a020?style=for-the-badge" alt="3" />
   <img src="https://img.shields.io/badge/4-6b7280?style=for-the-badge" alt="4" />
+  <img src="https://img.shields.io/badge/5-4b5563?style=for-the-badge" alt="5" />
 </p>
 
 ---
