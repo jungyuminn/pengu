@@ -46,7 +46,12 @@ export class LoadChampionDetail {
   private async load(championId: number): Promise<ChampionDetail> {
     const snapshot = await this.stats.read();
     const cached = await this.cache.read(championId);
-    if (cached && isSyncedToday(cached.syncedAt) && isFreshChampionDetail(cached, snapshot?.patch)) {
+    const fresh = Boolean(cached && isFreshChampionDetail(cached, snapshot?.patch));
+    if (snapshot?.source === "local") {
+      if (cached && fresh) return this.polish(cached.detail, snapshot);
+      throw new Error("로컬 수집 상세가 없습니다. 수집기 publish를 다시 실행하세요.");
+    }
+    if (cached && fresh && isSyncedToday(cached.syncedAt)) {
       return this.polish(cached.detail, snapshot);
     }
 

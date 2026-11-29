@@ -8,6 +8,7 @@ const DEFAULTS: AppSettings = {
   overlayEnabled: true,
   overlayScale: 1,
   theme: "dark",
+  statsSource: "aramgg",
 };
 
 export class FileSettingsStore implements SettingsStore {
@@ -17,7 +18,12 @@ export class FileSettingsStore implements SettingsStore {
     try {
       const raw = await readFile(this.filePath, "utf8");
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
-      return { ...DEFAULTS, ...parsed, theme: asThemeMode(parsed.theme) };
+      return {
+        ...DEFAULTS,
+        ...parsed,
+        theme: asThemeMode(parsed.theme),
+        statsSource: parsed.statsSource === "local" ? "local" : "aramgg",
+      };
     } catch {
       return { ...DEFAULTS };
     }

@@ -8,7 +8,7 @@ const DEEP_EVERY_MS = 6 * 60 * 60 * 1000;
 
 export class SyncMayhemHistory {
   private busy: Promise<MayhemProfile | null> | null = null;
-  private lastDeepAt = 0;
+  private lastDeepAt = Date.now();
 
   constructor(
     private readonly source: MayhemHistorySource,

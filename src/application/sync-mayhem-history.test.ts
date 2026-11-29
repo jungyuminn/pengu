@@ -52,6 +52,27 @@ describe("SyncMayhemHistory", () => {
     expect(profile?.matches.map((row) => row.gameId)).toEqual([9]);
     expect((await store.read("old"))?.matches).toHaveLength(1);
   });
+
+  it("asks for one recent page unless a deep refresh is forced", async () => {
+    const pages: number[] = [];
+    const sync = new SyncMayhemHistory(
+      {
+        fetchRecent: async (_known, count) => {
+          pages.push(count);
+          return { puuid: "p", gameName: "펭귄", tagLine: "KR1", matches: [] };
+        },
+      },
+      memoryStore({
+        puuid: "p",
+        gameName: "펭귄",
+        tagLine: "KR1",
+        matches: [game(1, 1)],
+      }),
+    );
+    await sync.execute(false);
+    await sync.execute(true);
+    expect(pages).toEqual([1, 5]);
+  });
 });
 
 function game(gameId: number, playedAt: number) {

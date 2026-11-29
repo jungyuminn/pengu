@@ -58,6 +58,24 @@ describe("HydrateChampionDetails", () => {
     expect(bulkCalls).toBe(0);
   });
 
+  it("does not call aramgg when the snapshot is local collection data", async () => {
+    let bulkCalls = 0;
+    const hydrate = new HydrateChampionDetails(
+      {
+        fetch: async () => detail(1),
+        fetchBulk: async () => {
+          bulkCalls += 1;
+          return [];
+        },
+      },
+      { read: async () => null, write: async () => undefined },
+      { read: async () => ({ ...snapshot([1]), source: "local" }), write: async () => undefined },
+    );
+
+    await hydrate.execute(undefined, true);
+    expect(bulkCalls).toBe(0);
+  });
+
   it("re-downloads cached champions when forced", async () => {
     const requested: number[][] = [];
     const hydrate = new HydrateChampionDetails(

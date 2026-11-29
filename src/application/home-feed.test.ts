@@ -6,6 +6,8 @@ describe("buildHomeFeed", () => {
   it("picks overall S champions and augments for the patch meta", () => {
     const feed = buildHomeFeed(snapshot(), null, new Map([[1001, "a.png"]]));
     expect(feed.patchLabel).toBe("26.23");
+    expect(feed.sampleLabel).toBe("");
+    expect(buildHomeFeed({ ...snapshot(), games: 2287 }, null, new Map()).sampleLabel).toBe("2,287판");
     expect(feed.metaChampions.map((item) => item.id)).toEqual([2, 1]);
     expect(feed.metaAugments.map((item) => item.name)).toEqual(["은1", "금1"]);
     expect(feed.metaAugments[0]?.iconUrl).toBe("a.png");

@@ -5,6 +5,7 @@ import { homeMetaAugments, homeMetaChampions } from "../domain/home-meta";
 import { averageKda, formatKda } from "../domain/kda";
 import type { MayhemProfile } from "../domain/mayhem";
 import { patchNotesLabel } from "../domain/patch-notes";
+import { sampleCountLabel } from "./data-refresh-label";
 import { toHomePlayers, type HomeMatchAssets, type HomeMatchPlayer } from "./home-match-players";
 import { profileIconUrl } from "./profile-icon";
 
@@ -51,6 +52,8 @@ export interface HomeMatch {
 export interface HomeFeed {
   patch: string;
   patchLabel: string;
+  sampleGames: number | null;
+  sampleLabel: string;
   metaChampions: HomeChampion[];
   metaAugments: HomeAugment[];
   account: { puuid: string; gameName: string; tagLine: string; iconUrl: string | null } | null;
@@ -80,6 +83,8 @@ export function buildHomeFeed(
   return {
     patch: snapshot?.patch ?? "",
     patchLabel: patchNotesLabel(snapshot?.patch ?? ""),
+    sampleGames: snapshot?.games ?? null,
+    sampleLabel: sampleCountLabel(snapshot?.games),
     metaChampions: homeMetaChampions(champions).map(toHomeChampion),
     metaAugments: homeMetaAugments(augments).map((row) => toHomeAugment(row, augmentIcons)),
     account: profile

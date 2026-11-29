@@ -35,6 +35,7 @@ export class HydrateChampionDetails {
 
   async execute(onProgress?: BulkProgress, force = false): Promise<void> {
     const snapshot = await this.stats.read();
+    if (snapshot?.source === "local") return;
     const ids = snapshot?.champions.map((item) => item.id).filter((id) => id > 0) ?? [];
     const missing: number[] = [];
     for (const id of ids) {

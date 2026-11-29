@@ -57,6 +57,10 @@ export class OverlayCycle {
     private readonly logLine: (message: string) => void = () => undefined,
   ) {}
 
+  forgetBuilds(): void {
+    this.champCache = null;
+  }
+
   async tick(): Promise<{ view: OverlayView; snapshot: StatsSnapshot | null; pinWindow: boolean }> {
     const snapshot = await this.cache.read();
     const session = await this.league.readSession();

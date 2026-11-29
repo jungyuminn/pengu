@@ -27,15 +27,14 @@ import { OcrScreenReader } from "../../infrastructure/ocr/screen-reader";
 import { FileSettingsStore } from "../../infrastructure/settings/file-settings";
 import { readBundledKey } from "../../infrastructure/aramgg/bundled-key";
 import { CombinedLeagueWindowModeStore } from "../../infrastructure/league/window-mode-store";
+import { SpawnCollectorPublish } from "../../infrastructure/collection/spawn-collector-publish";
 import { createHuntLogger } from "./hunt-log";
 
 export function createComposition(userData: string) {
   const appRoot = path.join(__dirname, "../..");
   const championPortraits = new BundledChampionIcons();
-  const cache = new PolishedChampionIconCache(
-    new FileStatsCache(path.join(userData, "stats.json")),
-    championPortraits,
-  );
+  const fileCache = new FileStatsCache(path.join(userData, "stats.json"));
+  const cache = new PolishedChampionIconCache(fileCache, championPortraits);
   const championDetails = new FileChampionDetailCache(path.join(userData, "champions"));
   const mayhemStore = new FileMayhemHistoryStore(path.join(userData, "mayhem"));
   const syncMayhem = new SyncMayhemHistory(new LcuMayhemHistory(), mayhemStore);
@@ -103,5 +102,13 @@ export function createComposition(userData: string) {
     createSync(apiKey: string) {
       return new SyncStats(new AramggCatalog(apiKey), cache, { fetch: fetchChampionIndex });
     },
+    publishLocal: new SpawnCollectorPublish(
+      path.join(__dirname, "../../collector/index.js"),
+      userData,
+      () => {
+        fileCache.invalidate();
+        championDetails.forget();
+      },
+    ),
   };
 }

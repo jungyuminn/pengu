@@ -32,6 +32,7 @@ export interface AppSettings {
   overlayEnabled: boolean;
   overlayScale: number;
   theme: ThemeMode;
+  statsSource: "aramgg" | "local";
 }
 
 export interface LeagueSession {

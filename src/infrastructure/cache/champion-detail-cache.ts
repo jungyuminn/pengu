@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "fs/promises";
+import { mkdir, readdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 import type { ChampionDetail } from "../../domain/champion-detail";
 import { CHAMPION_DETAIL_SCHEMA } from "../../application/champion-detail-freshness";
@@ -31,6 +31,22 @@ export class FileChampionDetailCache implements ChampionDetailCache {
     this.memory.set(championId, payload);
     await mkdir(this.directory, { recursive: true });
     await writeFile(this.filePath(championId), JSON.stringify(payload), "utf8");
+  }
+
+  async list(): Promise<number[]> {
+    try {
+      const names = await readdir(this.directory);
+      return names.flatMap((name) => {
+        const match = /^(\d+)\.json$/.exec(name);
+        return match ? [Number(match[1])] : [];
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  forget(): void {
+    this.memory.clear();
   }
 
   private filePath(championId: number): string {

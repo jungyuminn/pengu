@@ -2,11 +2,17 @@ import { mkdir } from "fs/promises";
 import { homedir } from "os";
 import path from "path";
 import { parseArgs } from "util";
+import { collectorStopAlert } from "../application/collector-stop-alert";
 import { collectMatches } from "../application/collect-matches";
+import { PublishLocalStats } from "../application/publish-local-stats";
+import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
+import { FileStatsCache } from "../infrastructure/cache/file-cache";
 import { ArchiveSource } from "../infrastructure/collection/archive";
 import { CurrentSource } from "../infrastructure/collection/current-source";
 import { LcuChainSource } from "../infrastructure/collection/lcu-chain";
 import { LcuHttpError } from "../infrastructure/lcu/request";
+import { loadCollectorMail, notifyCollectorStop } from "../infrastructure/collection/notify-stop";
+import { sendCollectorMail } from "../infrastructure/collection/smtp-alert";
 import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 import { runScopeCommand } from "./scope-cli";
 
@@ -22,12 +28,21 @@ const usage = `Pengu 통계 수집기
   resume                      저장된 대기 작업 재개
   status                      진행 상황과 제외 사유
   stats [패치]                패치 목록 또는 해당 패치의 경기·챔피언·증강 집계
+  publish [패치]              수집 승률을 Pengu 통계 캐시에 덮어씀
   abandon                     남은 대기 작업 폐기 (완료한 경기는 보존)
-  --db <파일>                 SQLite 경로 지정`;
+  alert-test                  알림 메일 시험 발송
+  --db <파일>                 SQLite 경로 지정
+  --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)`;
+
+let mailFile = path.join(process.env.LOCALAPPDATA ?? homedir(), "PenguCollector", "alert.json");
 
 async function main() {
   const { values, positionals } = parseArgs({
-    allowPositionals: true, options: { db: { type: "string" }, help: { type: "boolean" } },
+    allowPositionals: true, options: {
+      db: { type: "string" },
+      help: { type: "boolean" },
+      pengu: { type: "string" },
+    },
   });
   const [command, ...args] = positionals;
   if (values.help || !command) { console.log(usage); return; }
@@ -40,9 +55,9 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, abandon: 0 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, "alert-test": 0 };
   const validArgs = Object.hasOwn(counts, command) && (
-    command === "stats" ? args.length <= 1
+    command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
         : args.length === counts[command]
   );
@@ -51,8 +66,19 @@ async function main() {
   }
   if (command === "archive" && !/^[a-f0-9]{64}$/.test(args[1])) throw new Error("64자리 시드 해시가 필요합니다.");
   const file = path.resolve(values.db ?? path.join(process.env.LOCALAPPDATA ?? homedir(), "PenguCollector", "matches.sqlite"));
+  mailFile = path.join(path.dirname(file), "alert.json");
   await mkdir(path.dirname(file), { recursive: true });
+  if (command === "alert-test") {
+    const config = await loadCollectorMail(mailFile);
+    if (!config) {
+      throw new Error(`알림 메일이 없습니다. ${mailFile}에 to와 지메일 앱 비밀번호 pass를 넣으세요.`);
+    }
+    await sendCollectorMail(config, "Pengu 수집기", "수집기 알림 테스트입니다. 이 메일이 오면 설정이 된 것입니다.");
+    print({ sent: true, to: config.to });
+    return;
+  }
   const store = new SqliteCollectionStore(file);
+  let storeOpen = true;
   const interrupt = new AbortController();
   const stop = () => interrupt.abort();
   process.on("SIGINT", stop);
@@ -60,6 +86,27 @@ async function main() {
   try {
     if (command === "status") { print(store.progress()); return; }
     if (command === "stats") { print(args[0] ? store.stats(args[0]) : store.patches()); return; }
+    if (command === "publish") {
+      const penguDir = path.resolve(values.pengu ?? path.join(process.env.APPDATA ?? homedir(), "Pengu"));
+      const chosen = args[0] ?? store.latestPatch();
+      const rates = chosen
+        ? store.rates(chosen)
+        : { patch: "", games: 0, champions: [], augments: [], championAugments: [] };
+      store.close();
+      storeOpen = false;
+      const snapshot = await new PublishLocalStats(
+        { latestPatch: () => chosen, rates: () => rates },
+        new FileStatsCache(path.join(penguDir, "stats.json")),
+        new FileChampionDetailCache(path.join(penguDir, "champions")),
+      ).execute(args[0]);
+      print({
+        patch: snapshot.patch,
+        source: snapshot.source,
+        champions: snapshot.champions.length,
+        augments: snapshot.augments.length,
+      });
+      return;
+    }
     if (command === "abandon") { store.abandon(); print(store.progress()); return; }
     const previous = store.current();
     const resume = command === "resume";
@@ -102,11 +149,13 @@ async function main() {
   } finally {
     process.off("SIGINT", stop);
     process.off("SIGTERM", stop);
-    store.close();
+    if (storeOpen) store.close();
   }
 }
 
-void main().catch(error => {
+void main().catch(async error => {
   console.error(error instanceof Error ? error.message : "수집에 실패했습니다.");
+  const alert = collectorStopAlert(error);
+  if (alert) await notifyCollectorStop(mailFile, alert);
   process.exitCode = 1;
 });

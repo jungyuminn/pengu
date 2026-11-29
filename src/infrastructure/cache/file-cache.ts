@@ -25,4 +25,8 @@ export class FileStatsCache implements StatsCache {
     await mkdir(path.dirname(this.filePath), { recursive: true });
     await writeFile(this.filePath, JSON.stringify(snapshot), "utf8");
   }
+
+  invalidate(): void {
+    this.memory = undefined;
+  }
 }
