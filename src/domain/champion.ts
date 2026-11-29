@@ -10,6 +10,7 @@ export interface ChampionStat {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  score?: number | null;
 }
 
 export interface OverlayChampion {

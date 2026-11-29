@@ -1,3 +1,4 @@
+import { compareGradeThenWinRate } from "../domain/augment-place";
 import { championSearchText } from "../domain/champion-search";
 import { GRADES, type Grade } from "../domain/grade";
 import type { ChampionStat } from "../domain/champion";
@@ -16,10 +17,11 @@ export function championIdsByGrade(champions: ChampionStat[]): number[] {
 }
 
 export function championTiers(champions: ChampionStat[]): ChampionTierGroup[] {
-  return GRADES.map((grade) => ({
-    grade,
-    champions: champions
+  return GRADES.map((grade) => {
+    const items = champions
       .filter((item) => item.grade === grade)
-      .map((item) => ({ ...item, searchText: championSearchText(item) })),
-  })).filter((group) => group.champions.length > 0);
+      .map((item) => ({ ...item, searchText: championSearchText(item) }));
+    if (items.some((item) => item.score != null)) items.sort(compareGradeThenWinRate);
+    return { grade, champions: items };
+  }).filter((group) => group.champions.length > 0);
 }

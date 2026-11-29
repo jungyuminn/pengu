@@ -71,6 +71,18 @@ describe("augmentChampionPlace", () => {
     ).toEqual({ rank: 1, total: 2 });
   });
 
+  it("puts a higher win rate first in the same grade even when the score is lower", () => {
+    expect(
+      augmentChampionPlace(
+        [
+          row({ id: 1002, name: "유레카", grade: "A", winRate: 70, score: 51 }),
+          row({ grade: "A", winRate: 55, score: 54 }),
+        ],
+        bees,
+      ),
+    ).toEqual({ rank: 2, total: 2 });
+  });
+
   it("returns nothing when the champion has no row for the augment", () => {
     expect(augmentChampionPlace([row({ id: 9, name: "유레카" })], bees)).toBeNull();
   });

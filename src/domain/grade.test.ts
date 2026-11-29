@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeAdvice, gradeFromAramggTier, gradeFromPickRateRank, tierNumber } from "./grade";
+import { gradeAdvice, gradeFromAramggTier, gradeFromScoreSigma, tierNumber } from "./grade";
 
 describe("gradeFromAramggTier", () => {
   it("maps numeric tiers to S-C", () => {
@@ -7,20 +7,24 @@ describe("gradeFromAramggTier", () => {
     expect(gradeFromAramggTier(2)).toBe("A");
     expect(gradeFromAramggTier(3)).toBe("B");
     expect(gradeFromAramggTier(4)).toBe("C");
+    expect(gradeFromAramggTier(5)).toBe("D");
   });
 
   it("maps letter labels", () => {
     expect(gradeFromAramggTier("S+")).toBe("S");
     expect(gradeFromAramggTier("T3")).toBe("B");
+    expect(gradeFromAramggTier("D")).toBe("D");
+    expect(gradeFromAramggTier("T5")).toBe("D");
   });
 });
 
 describe("tierNumber", () => {
-  it("maps S-C to 1-4", () => {
+  it("maps S-D to 1-5", () => {
     expect(tierNumber("S")).toBe(1);
     expect(tierNumber("A")).toBe(2);
     expect(tierNumber("B")).toBe(3);
     expect(tierNumber("C")).toBe(4);
+    expect(tierNumber("D")).toBe(5);
   });
 });
 
@@ -30,14 +34,18 @@ describe("gradeAdvice", () => {
     expect(gradeAdvice("A")).toBe("안정적으로 자주 골라요");
     expect(gradeAdvice("B")).toBe("상황에 따라 선택해요");
     expect(gradeAdvice("C")).toBe("이 챔피언에겐 잘 맞지 않아요");
+    expect(gradeAdvice("D")).toBe("이 챔피언에겐 거의 안 맞아요");
   });
 });
 
-describe("gradeFromPickRateRank", () => {
-  it("puts the most picked augments in S", () => {
-    expect(gradeFromPickRateRank(1, 200)).toBe("S");
-    expect(gradeFromPickRateRank(40, 200)).toBe("A");
-    expect(gradeFromPickRateRank(90, 200)).toBe("B");
-    expect(gradeFromPickRateRank(180, 200)).toBe("C");
+describe("gradeFromScoreSigma", () => {
+  it("cuts S A B C D at 1.5 and 0.5 sigma", () => {
+    expect(gradeFromScoreSigma(1.5)).toBe("S");
+    expect(gradeFromScoreSigma(0.5)).toBe("A");
+    expect(gradeFromScoreSigma(0)).toBe("B");
+    expect(gradeFromScoreSigma(-0.5)).toBe("B");
+    expect(gradeFromScoreSigma(-0.51)).toBe("C");
+    expect(gradeFromScoreSigma(-1.5)).toBe("C");
+    expect(gradeFromScoreSigma(-1.51)).toBe("D");
   });
 });

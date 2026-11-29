@@ -5,7 +5,7 @@ export type { ChampionStat, OverlayChampion, OverlayItem } from "./champion";
 
 export type Rarity = "silver" | "gold" | "prismatic" | "unknown";
 
-export type StatsSource = "aramgg" | "arammayhem";
+export type StatsSource = "aramgg" | "arammayhem" | "local";
 
 export interface AugmentNames {
   ko: string;
@@ -21,6 +21,7 @@ export interface AugmentStat {
   pickRate: number | null;
   winRate: number | null;
   sample: number | null;
+  score?: number | null;
 }
 
 export interface StatsSnapshot {
@@ -28,6 +29,7 @@ export interface StatsSnapshot {
   source: StatsSource;
   syncedAt: string;
   attribution: string;
+  games?: number | null;
   augments: AugmentStat[];
   champions: ChampionStat[];
 }

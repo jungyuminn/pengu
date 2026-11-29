@@ -7,7 +7,7 @@ describe("statsFit", () => {
     const mix = statsFit({ augmentGrades: ["S", "A", "C"], itemIds: [], coreItemIds: [] });
     expect(allS?.percent).toBe(100);
     expect(mix?.percent).toBe(60);
-    expect(mix?.gradeCounts).toEqual({ S: 1, A: 1, B: 0, C: 1 });
+    expect(mix?.gradeCounts).toEqual({ S: 1, A: 1, B: 0, C: 1, D: 0 });
   });
 
   it("treats earlier core items as more important", () => {

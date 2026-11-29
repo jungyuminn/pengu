@@ -5,6 +5,7 @@ export const AUGMENT_FIT_WEIGHT: Record<Grade, number> = {
   A: 0.7,
   B: 0.35,
   C: 0.1,
+  D: 0.05,
 };
 
 const AUGMENT_SHARE = 0.65;
@@ -35,7 +36,7 @@ export function statsFit(input: StatsFitInput): StatsFit | null {
   const core = uniq(input.coreItemIds);
   const parts: Array<{ share: number; value: number }> = [];
 
-  const gradeCounts: Record<Grade, number> = { S: 0, A: 0, B: 0, C: 0 };
+  const gradeCounts: Record<Grade, number> = { S: 0, A: 0, B: 0, C: 0, D: 0 };
   for (const grade of grades) {
     if (grade) gradeCounts[grade] += 1;
   }

@@ -20,22 +20,31 @@ export function augmentChampionPlace(
   return placeOf(rows, (row) => row === hit);
 }
 
-function placeOf<T extends { grade: Grade; winRate: number | null; pickRate: number | null }>(
+function placeOf<T extends GradeSortRow>(
   rows: T[],
   same: (row: T) => boolean,
 ): { rank: number; total: number } | null {
   const total = rows.length;
   if (total <= 0) return null;
-  const ordered = rows.slice().sort((left, right) => {
-    const grade = tierNumber(left.grade) - tierNumber(right.grade);
-    if (grade !== 0) return grade;
-    const wins = stat(right.winRate) - stat(left.winRate);
-    if (wins !== 0) return wins;
-    return stat(right.pickRate) - stat(left.pickRate);
-  });
+  const ordered = rows.slice().sort(compareGradeThenWinRate);
   const index = ordered.findIndex(same);
   if (index < 0) return null;
   return { rank: index + 1, total };
+}
+
+export type GradeSortRow = {
+  grade: Grade;
+  winRate: number | null;
+  pickRate: number | null;
+  score?: number | null;
+};
+
+export function compareGradeThenWinRate(left: GradeSortRow, right: GradeSortRow): number {
+  const grade = tierNumber(left.grade) - tierNumber(right.grade);
+  if (grade !== 0) return grade;
+  const wins = stat(right.winRate) - stat(left.winRate);
+  if (wins !== 0) return wins;
+  return stat(right.pickRate) - stat(left.pickRate);
 }
 
 function stat(value: number | null): number {

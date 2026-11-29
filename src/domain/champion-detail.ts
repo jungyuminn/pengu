@@ -19,6 +19,7 @@ export interface ChampionAugmentRow {
   rarity: Rarity;
   pickRate: number | null;
   winRate: number | null;
+  score?: number | null;
   iconUrl: string | null;
   description?: string | null;
 }
