@@ -7,6 +7,10 @@ export class LcuHttpError extends Error {
   }
 }
 
+export function isLcuMissing(error: unknown): boolean {
+  return error instanceof LcuHttpError && (error.status === 400 || error.status === 404 || error.status === 500);
+}
+
 export async function lcuGetJson<T>(pathname: string): Promise<T | null> {
   const lockfile = await readLockfile();
   if (!lockfile) return null;

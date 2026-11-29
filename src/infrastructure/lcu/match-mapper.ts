@@ -181,6 +181,10 @@ export function augmentSlotsOf(stats: LcuStats) {
   ];
 }
 
+export function itemSlotsOf(stats: LcuStats) {
+  return [0, 1, 2, 3, 4, 5, 6].map((slot) => stats[`item${slot}` as keyof LcuStats]);
+}
+
 function augmentIdsOf(stats: LcuStats): number[] {
   return augmentSlotsOf(stats).flatMap((id) => {
     const value = Number(id);

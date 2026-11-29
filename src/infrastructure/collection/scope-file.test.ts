@@ -29,6 +29,11 @@ describe("scope file", () => {
     expect(JSON.parse(raw).puuids).toEqual(["p1"]);
   });
 
+  it("accepts a 10ms interval and rejects anything shorter", () => {
+    expect(parseScopeContents(JSON.stringify({ puuids: ["abc"], minIntervalMs: 10 })).document.minIntervalMs).toBe(10);
+    expect(() => parseScopeContents(JSON.stringify({ puuids: ["abc"], minIntervalMs: 9 }))).toThrow("10 이상");
+  });
+
   it("rejects files with neither allow-list field", () => {
     expect(() => parseScopeContents("{}")).toThrow("puuids 또는 accounts");
     expect(() => parseScopeContents(JSON.stringify({ puuids: ["current-summoner"] }))).toThrow("PUUID");

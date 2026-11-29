@@ -20,7 +20,7 @@ function intervalOf(value: unknown): number {
   const interval = value === undefined ? DEFAULT_SCOPE_INTERVAL_MS : value;
   if (typeof interval !== "number" || !Number.isSafeInteger(interval)
       || interval < DEFAULT_SCOPE_INTERVAL_MS || interval > MAX_SCOPE_INTERVAL_MS) {
-    throw new Error("minIntervalMs는 1000 이상인 유효한 밀리초 간격이어야 합니다.");
+    throw new Error(`minIntervalMs는 ${DEFAULT_SCOPE_INTERVAL_MS} 이상인 유효한 밀리초 간격이어야 합니다.`);
   }
   return interval;
 }

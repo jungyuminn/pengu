@@ -3,9 +3,10 @@ import path from "path";
 import type { CollectionSource } from "../../application/collect-matches";
 import { InvalidSample } from "../../domain/collection-match";
 import { mayhemGameId, type LcuGame } from "../lcu/match-mapper";
-import { LcuHttpError } from "../lcu/request";
+import { isLcuMissing } from "../lcu/request";
 import { accountRef, lcuSample } from "./lcu-sample";
 import { connectCollectionLcu, type RequestBudget } from "./lcu-session";
+import { DEFAULT_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { parseScopeContents } from "./scope-file";
 
 export interface ChainPeerStore {
@@ -52,13 +53,14 @@ export class LcuChainSource implements CollectionSource {
     let contents = scopeFile ? await readFile(scopeFile, "utf8") : undefined;
     const parsed = contents !== undefined ? parseScopeContents(contents) : undefined;
     const fingerprint = parsed?.fingerprint;
-    const minIntervalMs = parsed?.document.minIntervalMs ?? 1000;
+    const minIntervalMs = parsed?.document.minIntervalMs ?? DEFAULT_SCOPE_INTERVAL_MS;
     const changed = "연쇄 조회 범위가 변경됐습니다. 기존 대기 작업을 abandon한 뒤 새 범위로 시작하세요.";
     if (expectedFingerprint !== undefined && expectedFingerprint !== fingerprint) throw new Error(changed);
 
     const session = await connectCollectionLcu({
       reserveRequest: () => budget.reserveRequest(minIntervalMs),
       blockUntil: time => budget.blockUntil(time),
+      relaxInterval: ms => budget.relaxInterval?.(ms) ?? false,
     }, scopeFile ? async () => {
       const updated = await readFile(scopeFile, "utf8");
       if (updated === contents) return;
@@ -126,7 +128,7 @@ export class LcuChainSource implements CollectionSource {
       const hasMore = rows.length > 0 && fullWindow && Number.isSafeInteger(next) && next > offset && next < 100;
       return { gameIds, nextPage: hasMore ? next : null };
     } catch (error) {
-      if (error instanceof LcuHttpError && error.status === 404) return null;
+      if (isLcuMissing(error)) return null;
       throw error;
     }
   }
@@ -140,7 +142,7 @@ export class LcuChainSource implements CollectionSource {
       const game = lcuSample(raw);
       return { sample: game.sample, accounts: game.accounts };
     } catch (error) {
-      if (error instanceof LcuHttpError && error.status === 404) return null;
+      if (isLcuMissing(error)) return null;
       throw error;
     }
   }
