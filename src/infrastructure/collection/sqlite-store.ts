@@ -4,6 +4,7 @@ import type { CollectionStore, WorkItem, WorkResult } from "../../application/co
 import type { CollectionRates } from "../../domain/collection-rates";
 import type { MatchSample } from "../../domain/collection-match";
 import { DEFAULT_SCOPE_INTERVAL_MS, FALLBACK_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
+import { importNewMatches, type MatchImportResult } from "./sqlite-merge";
 import {
   addMatchRates, backfillMatchClusters, backfillRates, hasMatchClusters, hasRateTables,
   latestPatch, patchCounts, RATE_TABLES, readRates,
@@ -151,6 +152,10 @@ export class SqliteCollectionStore implements CollectionStore {
   }
 
   close() { this.db.close(); }
+
+  importNewMatches(sourceFile: string): MatchImportResult {
+    return importNewMatches(this.db, sourceFile);
+  }
 
   private adoptDefaultInterval() {
     this.db.prepare(

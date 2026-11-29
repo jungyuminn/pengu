@@ -4,6 +4,7 @@ import path from "path";
 import { parseArgs } from "util";
 import { collectorStopAlert } from "../application/collector-stop-alert";
 import { collectMatches } from "../application/collect-matches";
+import { mergeCollectedMatches } from "../application/merge-collected-matches";
 import { PublishLocalStats } from "../application/publish-local-stats";
 import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
 import { FileStatsCache } from "../infrastructure/cache/file-cache";
@@ -30,6 +31,7 @@ const usage = `Pengu 통계 수집기
   stats [패치]                패치 목록 또는 해당 패치의 경기·챔피언·증강 집계
   publish [패치]              수집 승률을 Pengu 통계 캐시에 덮어씀
   abandon                     남은 대기 작업 폐기 (완료한 경기는 보존)
+  merge <다른.sqlite>         다른 수집 DB의 새 경기만 중복 없이 합침
   alert-test                  알림 메일 시험 발송
   --db <파일>                 SQLite 경로 지정
   --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)`;
@@ -55,7 +57,7 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, "alert-test": 0 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, "alert-test": 0 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
@@ -108,6 +110,10 @@ async function main() {
       return;
     }
     if (command === "abandon") { store.abandon(); print(store.progress()); return; }
+    if (command === "merge") {
+      print(mergeCollectedMatches(store, path.resolve(args[0])));
+      return;
+    }
     const previous = store.current();
     const resume = command === "resume";
     if (resume && !previous?.active) throw new Error("재개할 작업이 없습니다.");
