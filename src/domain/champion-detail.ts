@@ -41,6 +41,7 @@ export interface ChampionDetail {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  score?: number | null;
   patch: string;
   augments: ChampionAugmentRow[];
   coreItems: NamedIcon[];

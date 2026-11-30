@@ -7,7 +7,7 @@ import { PublishLocalStats } from "./publish-local-stats";
 import type { CachedChampionDetail } from "./ports";
 
 describe("PublishLocalStats", () => {
-  it("overlays collection rates onto cached aramgg identity", async () => {
+  it("overlays collection rates onto cached identity", async () => {
     const identity = snapshot();
     const details = new Map<number, CachedChampionDetail>([[1, cached(detail(1))]]);
     let written: StatsSnapshot | null = identity;
@@ -17,6 +17,8 @@ describe("PublishLocalStats", () => {
       champions: [{ champion: 1, appearances: 50, wins: 30 }],
       augments: [{ augment: 11, holders: 80, wins: 48, matches: 80 }],
       championAugments: [{ champion: 1, augment: 11, holders: 20, wins: 14, matches: 20 }],
+      championSpells: [{ champion: 1, spellA: 4, spellB: 32, holders: 20 }],
+      championItems: [{ champion: 1, item: 3084, holders: 20 }],
     };
 
     const result = await new PublishLocalStats(
@@ -34,6 +36,8 @@ describe("PublishLocalStats", () => {
           details.set(id, { syncedAt: "now", schema: CHAMPION_DETAIL_SCHEMA, detail: next });
         },
       },
+      null,
+      new Map([[1, "Q > W > E"]]),
     ).execute();
 
     expect(result.source).toBe("local");
@@ -41,26 +45,89 @@ describe("PublishLocalStats", () => {
     expect(result.champions[0]?.winRate).toBe(60);
     expect(result.champions[0]?.names.ko).toBe("뽀삐");
     expect(details.get(1)?.detail.winRate).toBe(60);
-    expect(details.get(1)?.detail.coreItems).toEqual([{ name: "강철심장", iconUrl: null }]);
+    expect(details.get(1)?.detail.coreItems.map((row) => row.id)).toEqual([3084]);
     expect(details.get(1)?.detail.augments[0]?.winRate).toBe(70);
+    expect(details.get(1)?.detail.summoners.map((row) => row.id)).toEqual([32, 4]);
+    expect(details.get(1)?.detail.skillOrder).toBe("Q > W > E");
+    expect(details.get(1)?.detail.startingItems).toEqual([]);
+    expect(details.get(1)?.detail.trios).toEqual([]);
   });
 
-  it("asks for an aramgg cache before swapping", async () => {
+  it("builds identity from the game catalog when the cache is empty", async () => {
+    const details = new Map<number, CachedChampionDetail>();
+    let written: StatsSnapshot | null = null;
+    const rates: CollectionRates = {
+      patch: "16.23",
+      games: 100,
+      champions: [{ champion: 1, appearances: 50, wins: 30 }],
+      augments: [{ augment: 11, holders: 80, wins: 48, matches: 80 }],
+      championAugments: [{ champion: 1, augment: 11, holders: 20, wins: 14, matches: 20 }],
+      championSpells: [{ champion: 1, spellA: 4, spellB: 32, holders: 20 }],
+      championItems: [{ champion: 1, item: 3084, holders: 20 }],
+    };
+    const result = await new PublishLocalStats(
+      { latestPatch: () => "16.23", rates: () => rates },
+      {
+        read: async () => null,
+        write: async (next) => {
+          written = next;
+        },
+      },
+      {
+        list: async () => [],
+        read: async (id) => details.get(id) ?? null,
+        write: async (id, next) => {
+          details.set(id, { syncedAt: "now", schema: CHAMPION_DETAIL_SCHEMA, detail: next });
+        },
+      },
+      {
+        champions: async () => snapshot().champions,
+        augments: async () => snapshot().augments,
+      },
+      new Map([[1, "Q > W > E"]]),
+    ).execute();
+    expect(result.champions[0]?.names.ko).toBe("뽀삐");
+    expect(written?.source).toBe("local");
+    expect(details.get(1)?.detail.augments[0]?.name).toBe("거인");
+    expect(details.get(1)?.detail.coreItems.map((row) => row.id)).toEqual([3084]);
+    expect(details.get(1)?.detail.summoners.map((row) => row.id)).toEqual([32, 4]);
+    expect(details.get(1)?.detail.skillOrder).toBe("Q > W > E");
+    expect(details.get(1)?.detail.startingItems).toEqual([]);
+  });
+
+  it("stubs names when neither catalog nor cache exists", async () => {
+    const rates: CollectionRates = {
+      patch: "16.23",
+      games: 10,
+      champions: [{ champion: 1, appearances: 10, wins: 6 }],
+      augments: [{ augment: 11, holders: 10, wins: 6, matches: 10 }],
+      championAugments: [],
+    };
+    const result = await new PublishLocalStats(
+      { latestPatch: () => "16.23", rates: () => rates },
+      { read: async () => null, write: async () => undefined },
+      { list: async () => [], read: async () => null, write: async () => undefined },
+    ).execute();
+    expect(result.champions[0]?.names.ko).toBe("#1");
+    expect(result.augments[0]?.names.ko).toBe("#11");
+  });
+
+  it("asks for collected games when the rate table is empty", async () => {
     const publish = new PublishLocalStats(
       { latestPatch: () => "16.23", rates: () => emptyRates() },
       { read: async () => null, write: async () => undefined },
       { list: async () => [], read: async () => null, write: async () => undefined },
     );
-    await expect(publish.execute()).rejects.toThrow("Pengu 통계 캐시가 없습니다");
+    await expect(publish.execute()).rejects.toThrow("16.23 패치 경기가 없습니다");
   });
 });
 
 function snapshot(): StatsSnapshot {
   return {
     patch: "16.23",
-    source: "aramgg",
+    source: "local",
     syncedAt: "2026-11-01T00:00:00.000Z",
-    attribution: "Data: aramgg.com",
+    attribution: "로컬 수집",
     augments: [
       {
         id: "11",
@@ -104,10 +171,10 @@ function detail(id: number): ChampionDetail {
       { id: 11, name: "거인", grade: "S", rarity: "gold", pickRate: 40, winRate: 55, iconUrl: null },
     ],
     coreItems: [{ name: "강철심장", iconUrl: null }],
-    startingItems: [],
+    startingItems: [{ name: "원기 회복의 구슬", iconUrl: null }],
     summoners: [],
     skillOrder: "QWE",
-    trios: [],
+    trios: [{ ids: [99], names: ["옛조합"], icons: [], winRate: 99 }],
   };
 }
 

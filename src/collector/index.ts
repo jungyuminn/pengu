@@ -8,6 +8,8 @@ import { mergeCollectedMatches } from "../application/merge-collected-matches";
 import { PublishLocalStats } from "../application/publish-local-stats";
 import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
 import { FileStatsCache } from "../infrastructure/cache/file-cache";
+import { RiotGameCatalog } from "../infrastructure/game-catalog";
+import { BundledSkillOrders } from "../infrastructure/skills/bundled-orders";
 import { ArchiveSource } from "../infrastructure/collection/archive";
 import { CurrentSource } from "../infrastructure/collection/current-source";
 import { LcuChainSource } from "../infrastructure/collection/lcu-chain";
@@ -79,7 +81,7 @@ async function main() {
     print({ sent: true, to: config.to });
     return;
   }
-  const store = new SqliteCollectionStore(file);
+  const store = new SqliteCollectionStore(file, { migrate: command !== "publish" });
   let storeOpen = true;
   const interrupt = new AbortController();
   const stop = () => interrupt.abort();
@@ -93,13 +95,15 @@ async function main() {
       const chosen = args[0] ?? store.latestPatch();
       const rates = chosen
         ? store.rates(chosen)
-        : { patch: "", games: 0, champions: [], augments: [], championAugments: [] };
+        : { patch: "", games: 0, champions: [], augments: [], championAugments: [], championSpells: [], championItems: [] };
       store.close();
       storeOpen = false;
       const snapshot = await new PublishLocalStats(
         { latestPatch: () => chosen, rates: () => rates },
         new FileStatsCache(path.join(penguDir, "stats.json")),
         new FileChampionDetailCache(path.join(penguDir, "champions")),
+        new RiotGameCatalog(),
+        new BundledSkillOrders().orders(),
       ).execute(args[0]);
       print({
         patch: snapshot.patch,

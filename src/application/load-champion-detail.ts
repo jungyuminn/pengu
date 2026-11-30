@@ -1,5 +1,5 @@
 import type { ChampionDetail } from "../domain/champion-detail";
-import { isSyncedToday } from "./cache-freshness";
+import { isLocalSnapshot } from "../domain/augment";
 import { isFreshChampionDetail } from "./champion-detail-freshness";
 import { emptyAugmentDescriptions, mergeAugmentDescriptions } from "./merge-augment-descriptions";
 import { emptyAugmentIcons, mergeAugmentIcons } from "./merge-augment-icons";
@@ -12,7 +12,6 @@ import type {
   AugmentDescriptions,
   AugmentIcons,
   ChampionDetailCache,
-  ChampionDetailCatalog,
   ChampionSkills,
   GearNames,
   ItemIcons,
@@ -24,7 +23,6 @@ export class LoadChampionDetail {
   private readonly inflight = new Map<number, Promise<ChampionDetail>>();
 
   constructor(
-    private readonly catalog: ChampionDetailCatalog,
     private readonly cache: ChampionDetailCache,
     private readonly stats: StatsCache,
     private readonly gear: GearNames = { fetch: async () => emptyGearNames() },
@@ -45,19 +43,14 @@ export class LoadChampionDetail {
 
   private async load(championId: number): Promise<ChampionDetail> {
     const snapshot = await this.stats.read();
-    const cached = await this.cache.read(championId);
-    const fresh = Boolean(cached && isFreshChampionDetail(cached, snapshot?.patch));
-    if (snapshot?.source === "local") {
-      if (cached && fresh) return this.polish(cached.detail, snapshot);
-      throw new Error("로컬 수집 상세가 없습니다. 수집기 publish를 다시 실행하세요.");
+    if (!isLocalSnapshot(snapshot)) {
+      throw new Error("로컬 수집 통계가 없습니다.");
     }
-    if (cached && fresh && isSyncedToday(cached.syncedAt)) {
+    const cached = await this.cache.read(championId);
+    if (cached && isFreshChampionDetail(cached, snapshot.patch)) {
       return this.polish(cached.detail, snapshot);
     }
-
-    const detail = await this.polish(await this.catalog.fetch(championId), snapshot);
-    await this.cache.write(championId, detail);
-    return detail;
+    throw new Error("로컬 수집 상세가 없습니다. 수집기 publish를 다시 실행하세요.");
   }
 
   private async polish(detail: ChampionDetail, snapshot: Awaited<ReturnType<StatsCache["read"]>>): Promise<ChampionDetail> {

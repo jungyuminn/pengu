@@ -6,9 +6,9 @@ import { applyLocalChampionDetail, applyLocalRates } from "./apply-local-rates";
 
 const identity: StatsSnapshot = {
   patch: "16.23",
-  source: "aramgg",
+  source: "local",
   syncedAt: "2026-11-01T00:00:00.000Z",
-  attribution: "Data: aramgg.com",
+  attribution: "로컬 수집",
   augments: [
     augment(11, "거인", "S", 40, 55),
     augment(12, "벌이다", "A", 30, 51),
@@ -39,33 +39,79 @@ const rates: CollectionRates = {
     { champion: 1, augment: 12, holders: 20, wins: 10, matches: 20 },
     { champion: 1, augment: 13, holders: 2, wins: 2, matches: 2 },
   ],
+  championSpells: [
+    { champion: 1, spellA: 4, spellB: 32, holders: 40 },
+    { champion: 1, spellA: 6, spellB: 32, holders: 8 },
+  ],
+  championItems: [
+    { champion: 1, item: 3006, holders: 50 },
+    { champion: 1, item: 3078, holders: 40 },
+    { champion: 1, item: 3084, holders: 30 },
+  ],
 };
 
 describe("applyLocalRates", () => {
-  it("keeps aramgg names and swaps win rates from the collection", () => {
+  it("keeps catalog names and swaps win rates from the collection", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
 
     expect(snapshot.source).toBe("local");
     expect(snapshot.attribution).toBe("로컬 수집");
     expect(snapshot.games).toBe(100);
-    expect(snapshot.champions[0]).toMatchObject({ names: { ko: "뽀삐" }, winRate: 60, pickRate: 50, grade: "A" });
-    expect(snapshot.champions[1]).toMatchObject({ names: { ko: "오공" }, winRate: 50, grade: "C" });
-    expect(snapshot.champions[2]).toMatchObject({ names: { ko: "희귀챔" }, winRate: 90, grade: "C" });
-    expect(snapshot.augments[0]).toMatchObject({ names: { ko: "거인" }, winRate: 60, sample: 80, grade: "A" });
-    expect(snapshot.augments[1]).toMatchObject({ names: { ko: "벌이다" }, winRate: 50, grade: "C" });
-    expect(snapshot.augments[2]).toMatchObject({ names: { ko: "희귀" }, winRate: 90, grade: "C" });
+    expect(snapshot.champions[0]).toMatchObject({ names: { ko: "뽀삐" }, winRate: 60, pickRate: 50 });
+    expect(snapshot.champions[1]).toMatchObject({ names: { ko: "오공" }, winRate: 50 });
+    expect(snapshot.champions[2]).toMatchObject({ names: { ko: "희귀챔" }, winRate: 90 });
+    expect(scoreOf(snapshot.champions, "희귀챔")).toBeGreaterThan(scoreOf(snapshot.champions, "뽀삐"));
+    expect(scoreOf(snapshot.champions, "뽀삐")).toBeGreaterThan(scoreOf(snapshot.champions, "오공"));
+    expect(snapshot.augments[0]).toMatchObject({ names: { ko: "거인" }, winRate: 60, sample: 80 });
+    expect(snapshot.augments[1]).toMatchObject({ names: { ko: "벌이다" }, winRate: 50 });
+    expect(snapshot.augments[2]).toMatchObject({ names: { ko: "희귀" }, winRate: 90 });
+    expect(scoreOf(snapshot.augments, "희귀")).toBeGreaterThan(scoreOf(snapshot.augments, "거인"));
   });
 
-  it("rewrites champion-detail augment rows without touching core items", () => {
+  it("grades augments inside each rarity", () => {
+    const snapshot = applyLocalRates(
+      {
+        ...identity,
+        augments: [
+          augment(11, "거인", "S", 40, 55, "gold"),
+          augment(12, "벌이다", "A", 30, 51, "gold"),
+          augment(13, "희귀", "S", 20, 60, "prismatic"),
+        ],
+      },
+      rates,
+      "2026-11-28T00:00:00.000Z",
+    );
+    expect(snapshot.augments.find((row) => row.names.ko === "희귀")?.grade).toBe("B");
+    expect(snapshot.augments.find((row) => row.names.ko === "거인")?.grade).toBe("S");
+  });
+
+  it("rewrites champion-detail augment rows and collected core items", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    const detail = applyLocalChampionDetail(
+      sampleDetail(),
+      rates,
+      snapshot,
+      new Map([[1, "Q > W > E"]]),
+    );
+
+    expect(detail.coreItems.map((row) => row.id)).toEqual([3078, 3084]);
+    expect(detail.grade).toBe(snapshot.champions[0]?.grade);
+    expect(detail.winRate).toBe(60);
+    expect(detail.augments.map((row) => row.name)).toEqual(["희귀", "거인", "벌이다"]);
+    expect(detail.augments[0]).toMatchObject({ name: "희귀", winRate: 100 });
+    expect(detail.augments[1]).toMatchObject({ name: "거인", winRate: 70, pickRate: 40 });
+    expect(detail.augments[2]).toMatchObject({ name: "벌이다", winRate: 50 });
+    expect(detail.summoners.map((row) => row.id)).toEqual([32, 4]);
+    expect(detail.startingItems).toEqual([]);
+    expect(detail.skillOrder).toBe("Q > W > E");
+    expect(detail.trios).toEqual([]);
+  });
+
+  it("drops leftover starting items and skill order when none is frozen", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
     const detail = applyLocalChampionDetail(sampleDetail(), rates, snapshot);
-
-    expect(detail.coreItems).toEqual([{ name: "강철심장", iconUrl: null }]);
-    expect(detail.grade).toBe("A");
-    expect(detail.winRate).toBe(60);
-    expect(detail.augments[0]).toMatchObject({ name: "거인", winRate: 70, pickRate: 40, grade: "A" });
-    expect(detail.augments[1]).toMatchObject({ name: "희귀", winRate: 100, grade: "C" });
-    expect(detail.augments[2]).toMatchObject({ name: "벌이다", winRate: 50, grade: "C" });
+    expect(detail.startingItems).toEqual([]);
+    expect(detail.skillOrder).toBe("");
   });
 
   it("ranks a short 70% sample below a long 55% sample", () => {
@@ -79,7 +125,6 @@ describe("applyLocalRates", () => {
         champions: [
           champion(1, "짧은70", "S", 10, 70),
           champion(2, "긴55", "A", 8, 55),
-          champion(3, "희귀챔", "S", 1, 70),
           ...fillers.map((row) => champion(row.id, row.name, "B", 8, 50)),
         ],
       },
@@ -88,24 +133,54 @@ describe("applyLocalRates", () => {
         champions: [
           { champion: 1, appearances: 40, wins: 28 },
           { champion: 2, appearances: 10000, wins: 5500 },
-          { champion: 3, appearances: 10, wins: 9 },
           ...fillers.map((row) => ({ champion: row.id, appearances: 10000, wins: 5000 })),
         ],
       },
       "2026-11-28T00:00:00.000Z",
     );
-    expect(snapshot.champions.find((row) => row.names.ko === "긴55")).toMatchObject({ winRate: 55, grade: "S" });
-    expect(snapshot.champions.find((row) => row.names.ko === "짧은70")?.grade).not.toBe("S");
+    const long = snapshot.champions.find((row) => row.names.ko === "긴55");
+    const short = snapshot.champions.find((row) => row.names.ko === "짧은70");
+    expect(long).toMatchObject({ winRate: 55, grade: "S" });
+    expect(long?.score ?? 0).toBeGreaterThan(short?.score ?? 0);
   });
 
-  it("sorts champion-detail augments by grade then win rate", () => {
+  it("sorts champion-detail augments by adjusted win rate", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
     const shuffled = sampleDetail();
     shuffled.augments = [shuffled.augments[2]!, shuffled.augments[1]!, shuffled.augments[0]!];
     const detail = applyLocalChampionDetail(shuffled, rates, snapshot);
-    expect(detail.augments.map((row) => row.name)).toEqual(["거인", "희귀", "벌이다"]);
+    expect(detail.augments.map((row) => row.name)).toEqual(["희귀", "거인", "벌이다"]);
+  });
+
+  it("lists collected champion augments even when the cached page omitted them", () => {
+    const snapshot = applyLocalRates(
+      {
+        ...identity,
+        augments: [...identity.augments, augment(14, "유레카", "B", 10, 50, "prismatic")],
+      },
+      {
+        ...rates,
+        championAugments: [...rates.championAugments, { champion: 1, augment: 14, holders: 8, wins: 5, matches: 8 }],
+      },
+      "2026-11-28T00:00:00.000Z",
+    );
+    const slim = sampleDetail();
+    slim.augments = slim.augments.filter((row) => row.id === 11);
+    const detail = applyLocalChampionDetail(slim, {
+      ...rates,
+      championAugments: [...rates.championAugments, { champion: 1, augment: 14, holders: 8, wins: 5, matches: 8 }],
+    }, snapshot);
+    expect(detail.augments.map((row) => row.name).sort()).toEqual(["거인", "벌이다", "유레카", "희귀"]);
+    expect(detail.augments.find((row) => row.name === "유레카")).toMatchObject({
+      rarity: "prismatic",
+      winRate: 62.5,
+    });
   });
 });
+
+function scoreOf(rows: Array<{ names: { ko: string }; score?: number | null }>, name: string): number {
+  return rows.find((row) => row.names.ko === name)?.score ?? Number.NEGATIVE_INFINITY;
+}
 
 function champion(id: number, name: string, grade: "S" | "A" | "B" | "C", pickRate: number, winRate: number) {
   return {
@@ -120,12 +195,19 @@ function champion(id: number, name: string, grade: "S" | "A" | "B" | "C", pickRa
   };
 }
 
-function augment(id: number, name: string, grade: "S" | "A" | "B" | "C", pickRate: number, winRate: number) {
+function augment(
+  id: number,
+  name: string,
+  grade: "S" | "A" | "B" | "C",
+  pickRate: number,
+  winRate: number,
+  rarity: "silver" | "gold" | "prismatic" = "gold",
+) {
   return {
     id: String(id),
     numericId: id,
     names: { ko: name, en: name },
-    rarity: "gold" as const,
+    rarity,
     grade,
     pickRate,
     winRate,
@@ -151,9 +233,9 @@ function sampleDetail(): ChampionDetail {
       { id: 13, name: "희귀", grade: "S", rarity: "gold", pickRate: 20, winRate: 60, iconUrl: null },
     ],
     coreItems: [{ name: "강철심장", iconUrl: null }],
-    startingItems: [],
-    summoners: [],
+    startingItems: [{ name: "원기 회복의 구슬", iconUrl: null }],
+    summoners: [{ name: "점멸", iconUrl: null }, { name: "점화", iconUrl: null }],
     skillOrder: "QWE",
-    trios: [],
+    trios: [{ ids: [99], names: ["옛조합"], icons: [], winRate: 99 }],
   };
 }

@@ -1,14 +1,12 @@
 import type { AugmentStat, StatsSnapshot } from "../domain/augment";
-import type { ChampionAugmentRow, ChampionDetail } from "../domain/champion-detail";
+import type { ChampionAugmentRow, ChampionDetail, NamedIcon } from "../domain/champion-detail";
 import type { ChampionStat } from "../domain/champion";
 import type { CollectionRates } from "../domain/collection-rates";
-import { compareGradeThenWinRate } from "../domain/augment-place";
+import { compareGradeThenScore } from "../domain/augment-place";
 import type { Grade } from "../domain/grade";
-import { gradesFromRawScores, rawScoresForTable } from "../domain/grade-score";
-
-export const MIN_CHAMPION_APPEARANCES = 40;
-export const MIN_AUGMENT_HOLDERS = 80;
-export const MIN_CHAMPION_AUGMENT_HOLDERS = 10;
+import { scoredGrades, scoredGradesByGroups } from "../domain/grade-score";
+import { topCoreItems } from "../domain/core-items";
+import { orderSummonerSpells, topSpellPair } from "../domain/summoner-spell";
 
 export function ratePercent(wins: number, n: number): number | null {
   if (n <= 0) return null;
@@ -24,14 +22,7 @@ export function applyLocalRates(identity: StatsSnapshot, rates: CollectionRates,
     championWins.set(row.champion, row.wins);
     championGames.set(row.champion, row.appearances);
   }
-  const championScored = scoredGrades(
-    identity.champions.map((row) => row.id),
-    championWins,
-    championGames,
-    new Set(
-      rates.champions.filter((row) => row.appearances >= MIN_CHAMPION_APPEARANCES).map((row) => row.champion),
-    ),
-  );
+  const championScored = scoredGrades(identity.champions.map((row) => row.id), championWins, championGames);
 
   const augmentRate = new Map<number, number>();
   const augmentWins = new Map<number, number>();
@@ -43,11 +34,10 @@ export function applyLocalRates(identity: StatsSnapshot, rates: CollectionRates,
     augmentHolders.set(row.augment, row.holders);
     augmentMatches.set(row.augment, row.matches);
   }
-  const augmentScored = scoredGrades(
-    identity.augments.flatMap((row) => (row.numericId ? [row.numericId] : [])),
+  const augmentScored = scoredGradesByGroups(
+    rarityGroups(identity.augments.map((row) => ({ id: row.numericId, rarity: row.rarity }))),
     augmentWins,
     augmentHolders,
-    new Set(rates.augments.filter((row) => row.holders >= MIN_AUGMENT_HOLDERS).map((row) => row.augment)),
     augmentMatches,
   );
 
@@ -66,32 +56,44 @@ export function applyLocalChampionDetail(
   detail: ChampionDetail,
   rates: CollectionRates,
   snapshot: StatsSnapshot,
+  skillOrders: ReadonlyMap<number, string> = new Map(),
 ): ChampionDetail {
   const champ = snapshot.champions.find((row) => row.id === detail.id);
   const appearances = rates.champions.find((row) => row.champion === detail.id)?.appearances ?? 0;
-  const local = rates.championAugments.filter((row) => row.champion === detail.id);
+  const local = rates.championAugments.filter((row) => row.champion === detail.id && row.holders > 0);
+  const catalog = new Map(snapshot.augments.flatMap((row) => (row.numericId ? [[row.numericId, row] as const] : [])));
+  const skins = new Map(detail.augments.flatMap((row) => (row.id ? [[row.id, row] as const] : [])));
+  const rows = local.map((row) => collectedChampionAugment(row.augment, catalog.get(row.augment), skins.get(row.augment)));
   const winRates = new Map(local.map((row) => [row.augment, ratePercent(row.wins, row.holders) ?? 0]));
   const wins = new Map(local.map((row) => [row.augment, row.wins]));
   const holders = new Map(local.map((row) => [row.augment, row.holders]));
   const matches = new Map(local.map((row) => [row.augment, row.matches]));
-  const scored = scoredGrades(
-    detail.augments.flatMap((row) => (row.id ? [row.id] : [])),
-    wins,
-    holders,
-    new Set(local.filter((row) => row.holders >= MIN_CHAMPION_AUGMENT_HOLDERS).map((row) => row.augment)),
-    matches,
-  );
+  const scored = scoredGradesByGroups(rarityGroups(rows), wins, holders, matches);
 
   return {
     ...detail,
     grade: champ?.grade ?? "C",
     pickRate: champ?.pickRate ?? null,
     winRate: champ?.winRate ?? null,
+    score: champ?.score ?? null,
     patch: snapshot.patch,
-    augments: detail.augments
-      .map((row) => overlayChampionAugment(row, appearances, winRates, holders, scored))
-      .sort(compareGradeThenWinRate),
+    augments: rows.map((row) => overlayChampionAugment(row, appearances, winRates, holders, scored)).sort(compareGradeThenScore),
+    summoners: localSummoners(rates, detail.id),
+    coreItems: localCoreItems(rates, detail.id),
+    startingItems: [],
+    skillOrder: skillOrders.get(detail.id)?.trim() || "",
+    trios: [],
   };
+}
+
+function localCoreItems(rates: CollectionRates, champion: number): NamedIcon[] {
+  return topCoreItems(rates.championItems ?? [], champion).map((id) => ({ id, name: "", iconUrl: null }));
+}
+
+function localSummoners(rates: CollectionRates, champion: number): NamedIcon[] {
+  const pair = topSpellPair(rates.championSpells ?? [], champion);
+  if (!pair) return [];
+  return orderSummonerSpells(pair.map((id) => ({ id, name: "", iconUrl: null })));
 }
 
 function overlayChampion(
@@ -133,6 +135,23 @@ function overlayAugment(
   };
 }
 
+function collectedChampionAugment(
+  id: number,
+  catalog: AugmentStat | undefined,
+  skin: ChampionAugmentRow | undefined,
+): ChampionAugmentRow {
+  return {
+    id,
+    name: catalog?.names.ko || catalog?.names.en || skin?.name || `#${id}`,
+    grade: "C",
+    rarity: catalog?.rarity ?? skin?.rarity ?? "unknown",
+    pickRate: null,
+    winRate: null,
+    iconUrl: catalog?.iconUrl ?? skin?.iconUrl ?? null,
+    description: skin?.description ?? null,
+  };
+}
+
 function overlayChampionAugment(
   row: ChampionAugmentRow,
   appearances: number,
@@ -153,18 +172,13 @@ function overlayChampionAugment(
   };
 }
 
-function scoredGrades(
-  ids: number[],
-  wins: Map<number, number>,
-  trials: Map<number, number>,
-  qualified: Set<number>,
-  clusters?: Map<number, number>,
-): { grades: Map<number, Grade>; scores: Map<number, number> } {
-  const scores = rawScoresForTable(
-    [...new Set(ids)].filter((id) => qualified.has(id)),
-    wins,
-    trials,
-    clusters,
-  );
-  return { grades: gradesFromRawScores(scores), scores };
+function rarityGroups(rows: Array<{ id: number | null; rarity: string }>): number[][] {
+  const groups = new Map<string, number[]>();
+  for (const row of rows) {
+    if (row.id == null) continue;
+    const ids = groups.get(row.rarity) ?? [];
+    ids.push(row.id);
+    groups.set(row.rarity, ids);
+  }
+  return [...groups.values()];
 }
