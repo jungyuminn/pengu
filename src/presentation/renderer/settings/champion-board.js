@@ -394,8 +394,8 @@ function augmentSections(detail) {
 }
 
 function compareAugmentRows(left, right) {
-  const grade = (tierNumber(left.grade) ?? 9) - (tierNumber(right.grade) ?? 9);
-  if (grade !== 0) return grade;
+  const scores = (right.score ?? Number.NEGATIVE_INFINITY) - (left.score ?? Number.NEGATIVE_INFINITY);
+  if (scores !== 0) return scores;
   const wins = (right.winRate ?? Number.NEGATIVE_INFINITY) - (left.winRate ?? Number.NEGATIVE_INFINITY);
   if (wins !== 0) return wins;
   return (right.pickRate ?? Number.NEGATIVE_INFINITY) - (left.pickRate ?? Number.NEGATIVE_INFINITY);

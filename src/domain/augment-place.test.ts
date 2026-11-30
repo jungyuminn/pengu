@@ -76,6 +76,18 @@ describe("augmentChampionPlace", () => {
     ).toEqual({ rank: 1, total: 2 });
   });
 
+  it("orders the same grade by score instead of raw win rate", () => {
+    expect(
+      augmentChampionPlace(
+        [
+          row({ winRate: 70.8, pickRate: 0.1, score: 56.2, grade: "A" }),
+          row({ id: 1002, name: "유레카", grade: "A", winRate: 57.5, pickRate: 3, score: 57.1 }),
+        ],
+        bees,
+      ),
+    ).toEqual({ rank: 2, total: 2 });
+  });
+
   it("puts a higher score first even when the grade is worse", () => {
     expect(
       augmentChampionPlace(
