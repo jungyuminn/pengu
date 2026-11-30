@@ -7,7 +7,7 @@ describe("mergeDetailNames", () => {
   it("copies Korean names from the daily snapshot", () => {
     const snapshot: StatsSnapshot = {
       patch: "16.23",
-      source: "aramgg",
+      source: "local",
       syncedAt: "2026-11-24T00:00:00.000Z",
       attribution: "test",
       augments: [
@@ -73,7 +73,7 @@ describe("mergeDetailNames", () => {
   it("keeps trio names when cached rows have no ids", () => {
     const snapshot: StatsSnapshot = {
       patch: "16.23",
-      source: "aramgg",
+      source: "local",
       syncedAt: "2026-11-24T00:00:00.000Z",
       attribution: "test",
       augments: [],

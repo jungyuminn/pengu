@@ -5,7 +5,7 @@ import { OverlayCycle } from "./overlay-cycle";
 
 const withAugments: StatsSnapshot = {
   patch: "26.23",
-  source: "aramgg",
+  source: "local",
   syncedAt: "2026-11-24T00:00:00.000Z",
   attribution: "test",
   champions: [
@@ -481,7 +481,7 @@ describe("OverlayCycle", () => {
     expect(view.cards.map((card) => card.augment?.id)).toEqual(["eureka", "bees"]);
   });
 
-  it("puts the playing champion's aramgg grade on the overlay", async () => {
+  it("puts the playing champion's grade on the overlay", async () => {
     const screen = new RecordingScreen();
     screen.cardCount = 3;
     screen.titles = ["벌이다!!!", "유레카"];

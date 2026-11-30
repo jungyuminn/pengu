@@ -24,7 +24,7 @@ describe("mergeDetailPortrait", () => {
 function snapshot(): StatsSnapshot {
   return {
     patch: "16.23",
-    source: "aramgg",
+    source: "local",
     syncedAt: "2026-11-24T00:00:00.000Z",
     attribution: "test",
     augments: [],

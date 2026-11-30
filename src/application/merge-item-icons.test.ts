@@ -29,7 +29,7 @@ function sample(): ChampionDetail {
     winRate: null,
     patch: "16.23",
     augments: [],
-    coreItems: [{ id: 3084, name: "강철심장", iconUrl: "https://cdn.dtodo.cn/3084.png" }],
+    coreItems: [{ id: 3084, name: "강철심장", iconUrl: "https://example.test/3084.png" }],
     startingItems: [{ name: "원기 회복의 구슬", iconUrl: null }],
     summoners: [],
     skillOrder: "",

@@ -8,7 +8,6 @@ export interface UiState {
   snapshot: StatsSnapshot | null;
   overlay: OverlayView;
   leagueConnected: boolean;
-  usingBuiltinKey: boolean;
   message: string;
   tiers: ChampionTierGroup[];
   home: HomeFeed;

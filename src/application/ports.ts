@@ -8,31 +8,15 @@ export interface StatsCache {
   write(snapshot: StatsSnapshot): Promise<void>;
 }
 
-export interface RemoteCatalog {
-  fetch(): Promise<StatsSnapshot>;
-}
-
-export interface ChampionName {
-  id: number;
-  key: string;
-  name: string;
-}
-
-export interface ChampionNameIndex {
-  fetch(): Promise<ChampionName[]>;
-}
-
 export interface SettingsStore {
   read(): Promise<AppSettings>;
   write(settings: AppSettings): Promise<void>;
 }
 
 export interface AppSettings {
-  apiKey: string;
   overlayEnabled: boolean;
   overlayScale: number;
   theme: ThemeMode;
-  statsSource: "aramgg" | "local";
 }
 
 export interface LeagueSession {

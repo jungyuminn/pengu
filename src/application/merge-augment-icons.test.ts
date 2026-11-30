@@ -3,10 +3,10 @@ import type { ChampionDetail } from "../domain/champion-detail";
 import { mergeAugmentIcons } from "./merge-augment-icons";
 
 describe("mergeAugmentIcons", () => {
-  it("replaces dtodo urls with indexed community dragon urls", () => {
+  it("replaces known ids with indexed icon urls", () => {
     const detail = mergeAugmentIcons(sample(), new Map([[3265, "https://cd/fortified.png"]]));
     expect(detail.augments[0]?.iconUrl).toBe("https://cd/fortified.png");
-    expect(detail.augments[1]?.iconUrl).toBe("https://cdn.dtodo.cn/hextech/augment-icons/heavyhitter_large.png");
+    expect(detail.augments[1]?.iconUrl).toBe("https://example.test/heavyhitter.png");
   });
 
   it("attaches bundled icons to trio augments by id", () => {
@@ -54,7 +54,7 @@ function sample(): ChampionDetail {
         rarity: "silver",
         pickRate: 1,
         winRate: 1,
-        iconUrl: "https://cdn.dtodo.cn/hextech/augment-icons/fortified_large.png",
+        iconUrl: "https://example.test/fortified.png",
       },
       {
         id: 1181,
@@ -63,7 +63,7 @@ function sample(): ChampionDetail {
         rarity: "silver",
         pickRate: 1,
         winRate: 1,
-        iconUrl: "https://cdn.dtodo.cn/hextech/augment-icons/heavyhitter_large.png",
+        iconUrl: "https://example.test/heavyhitter.png",
       },
     ],
     coreItems: [],

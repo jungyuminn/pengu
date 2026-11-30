@@ -49,13 +49,7 @@ function copyTree(fromRel, toRel) {
   }
 }
 
-const optional = [["secrets/aramgg-key.txt", "dist/secrets/aramgg-key.txt"]];
-
 for (const [from, to] of files) copyIfChanged(from, to);
-for (const [from, to] of optional) {
-  if (!fs.existsSync(path.join(process.cwd(), from))) continue;
-  copyIfChanged(from, to);
-}
 
 function copyIfChanged(fromRel, toRel) {
   const source = path.join(process.cwd(), fromRel);

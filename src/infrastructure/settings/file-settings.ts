@@ -4,11 +4,9 @@ import type { AppSettings, SettingsStore } from "../../application/ports";
 import { asThemeMode } from "../../domain/theme";
 
 const DEFAULTS: AppSettings = {
-  apiKey: "",
   overlayEnabled: true,
   overlayScale: 1,
   theme: "dark",
-  statsSource: "aramgg",
 };
 
 export class FileSettingsStore implements SettingsStore {
@@ -19,10 +17,9 @@ export class FileSettingsStore implements SettingsStore {
       const raw = await readFile(this.filePath, "utf8");
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
       return {
-        ...DEFAULTS,
-        ...parsed,
+        overlayEnabled: parsed.overlayEnabled ?? DEFAULTS.overlayEnabled,
+        overlayScale: typeof parsed.overlayScale === "number" ? parsed.overlayScale : DEFAULTS.overlayScale,
         theme: asThemeMode(parsed.theme),
-        statsSource: parsed.statsSource === "local" ? "local" : "aramgg",
       };
     } catch {
       return { ...DEFAULTS };

@@ -32,7 +32,7 @@ function sample(): ChampionDetail {
     coreItems: [],
     startingItems: [],
     summoners: [
-      { id: 4, name: "점멸", iconUrl: "https://cdn.dtodo.cn/flash.png" },
+      { id: 4, name: "점멸", iconUrl: "https://example.test/flash.png" },
       { name: "표식", iconUrl: null },
     ],
     skillOrder: "",
