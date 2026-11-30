@@ -5,7 +5,15 @@ export type { ChampionStat, OverlayChampion, OverlayItem } from "./champion";
 
 export type Rarity = "silver" | "gold" | "prismatic" | "unknown";
 
-export type StatsSource = "aramgg" | "arammayhem" | "local";
+export function rarityFromLabel(value: string | number | undefined): Rarity {
+  const text = String(value ?? "").toLowerCase();
+  if (text.includes("prism") || text.includes("프리즘") || text === "2") return "prismatic";
+  if (text.includes("gold") || text.includes("골드") || text === "1") return "gold";
+  if (text.includes("silver") || text.includes("실버") || text === "0") return "silver";
+  return "unknown";
+}
+
+export type StatsSource = "local";
 
 export interface AugmentNames {
   ko: string;
@@ -22,6 +30,7 @@ export interface AugmentStat {
   winRate: number | null;
   sample: number | null;
   score?: number | null;
+  iconUrl?: string | null;
 }
 
 export interface StatsSnapshot {
@@ -32,6 +41,10 @@ export interface StatsSnapshot {
   games?: number | null;
   augments: AugmentStat[];
   champions: ChampionStat[];
+}
+
+export function isLocalSnapshot(snapshot: StatsSnapshot | null | undefined): snapshot is StatsSnapshot {
+  return snapshot?.source === "local";
 }
 
 export interface OverlayCard {
