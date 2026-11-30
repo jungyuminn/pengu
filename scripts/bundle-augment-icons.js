@@ -74,8 +74,7 @@ async function downloadWithFallback(url, file) {
     : url.includes("/kiwi/")
       ? url.replace("/kiwi/", "/cherry/")
       : "";
-  const dtodo = `https://cdn.dtodo.cn/hextech/augment-icons/${url.split("/").pop()}`;
-  const urls = [url, swapped, dtodo].filter(Boolean);
+  const urls = [url, swapped].filter(Boolean);
   let lastError = new Error(url);
   for (const candidate of urls) {
     try {
