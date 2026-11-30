@@ -21,9 +21,10 @@ function game(id: number, version = "16.22.1", accounts = ["a", "b"]) {
     participantIdentities: accounts.map((puuid, i) => ({ participantId: i + 1, player: { puuid } })),
     participants: Array.from({ length: 10 }, (_, i) => ({
       participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: 1 + i,
+      spell1Id: 4, spell2Id: 32,
       stats: {
         win: i < 5, playerAugment1: 12, playerAugment2: 0, playerAugment3: 13,
-        item0: 3006, item1: 0, item6: 3340,
+        item0: 3006, item1: 3078, item6: 3340,
       },
     })),
   };
@@ -203,7 +204,7 @@ describe("local match collection", () => {
       expect(check.prepare("SELECT slot FROM augments WHERE game_id=2 AND participant=1 ORDER BY slot").all())
         .toEqual([{slot: 1}, {slot: 3}]);
       expect(check.prepare("SELECT slot,item FROM items WHERE game_id=2 AND participant=1 ORDER BY slot").all())
-        .toEqual([{slot: 1, item: 3006}, {slot: 7, item: 3340}]);
+        .toEqual([{slot: 1, item: 3006}, {slot: 2, item: 3078}, {slot: 7, item: 3340}]);
       expect(check.prepare("SELECT account_ref FROM players WHERE game_id=2 AND participant=1").get()?.account_ref)
         .toBe(accountRef("b"));
       expect(check.prepare("SELECT * FROM jobs").all()).toEqual([]);
@@ -299,7 +300,39 @@ describe("local match collection", () => {
       expect(store.rates("16.22").championAugments).toContainEqual({
         champion: 1, augment: 13, holders: 1, wins: 1, matches: 1,
       });
+      expect(store.rates("16.22").championSpells).toContainEqual({
+        champion: 1, spellA: 4, spellB: 32, holders: 1,
+      });
+      expect(store.rates("16.22").championItems).toContainEqual({
+        champion: 1, item: 3078, holders: 1,
+      });
+      expect(store.stats("16.22").spells).toEqual(expect.arrayContaining([
+        { champion: 1, spell: 4, holders: 1 },
+        { champion: 1, spell: 32, holders: 1 },
+      ]));
     } finally { store.close(); }
+  });
+
+  it.skipIf(!sqlite)("adds a spells table to a version 8 database", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
+      store.complete(store.next(run)!, {
+        type: "match", sample: lcuSample(game(1)).sample, patch: "16.22", accounts: [],
+      });
+    } finally { store.close(); }
+    const raw = new sqlite!.DatabaseSync(file);
+    try {
+      raw.exec("DROP TABLE spells; PRAGMA user_version=8");
+    } finally { raw.close(); }
+    const migrated = new SqliteCollectionStore(file);
+    try {
+      expect(migrated.stats("16.22").spells).toEqual([]);
+    } finally { migrated.close(); }
   });
 
   it.skipIf(!sqlite)("fills augment match counts from a version 7 database", async () => {
@@ -352,14 +385,48 @@ describe("local match collection", () => {
     } finally { migrated.close(); }
   });
 
+  it.skipIf(!sqlite)("drops trio rates from a version 13 database", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-collector-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    try {
+      const run = store.start("chain", "", accountRef("a"));
+      store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
+      store.complete(store.next(run)!, {
+        type: "match", sample: lcuSample(game(1)).sample, patch: "16.22", accounts: [],
+      });
+    } finally { store.close(); }
+    const dumped = new sqlite!.DatabaseSync(file);
+    try {
+      dumped.exec(`CREATE TABLE rate_champion_trios(
+        patch TEXT NOT NULL, champion INTEGER NOT NULL, a INTEGER NOT NULL, b INTEGER NOT NULL, c INTEGER NOT NULL,
+        holders INTEGER NOT NULL, wins INTEGER NOT NULL,
+        PRIMARY KEY(patch, champion, a, b, c)) WITHOUT ROWID;
+        INSERT INTO rate_champion_trios VALUES('16.22', 1, 11, 12, 13, 1, 1);
+        PRAGMA user_version=13`);
+    } finally { dumped.close(); }
+    const migrated = new SqliteCollectionStore(file);
+    try {
+      expect(migrated.latestPatch()).toBe("16.22");
+    } finally { migrated.close(); }
+    const check = new sqlite!.DatabaseSync(file);
+    try {
+      expect(check.prepare("SELECT 1 FROM sqlite_schema WHERE name='rate_champion_trios'").get()).toBeUndefined();
+      expect(Number(check.prepare("PRAGMA user_version").get()?.user_version)).toBe(14);
+    } finally { check.close(); }
+  });
+
   it("rejects incomplete, mismatched, and non-KR samples before publishing statistics", () => {
     const sample = lcuSample(game(1)).sample;
     for (const changed of [
       { gameId: 2 }, { platform: "JP1" }, { queueId: 450 }, { mode: "ARAM" }, { version: "" },
       { players: sample.players.slice(1) }, { players: Array(10).fill(sample.players[0]) },
       { players: sample.players.map((row) => ({ ...row, items: row.items.slice(0, 1) })) },
+      { players: sample.players.map((row) => ({ ...row, spells: row.spells.slice(0, 1) })) },
     ]) expect(() => samplePatch({ ...sample, ...changed }, 1)).toThrow();
-    expect(sample.players[0]?.items).toEqual([3006, null, null, null, null, null, 3340]);
+    expect(sample.players[0]?.items).toEqual([3006, 3078, null, null, null, null, 3340]);
+    expect(sample.players[0]?.spells).toEqual([4, 32]);
     expect(sample.players[0]?.account).toBe(accountRef("a"));
     expect(sample.players[2]?.account).toBeNull();
     const raw = game(1);

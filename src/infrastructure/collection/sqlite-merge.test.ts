@@ -13,7 +13,8 @@ function game(id: number, version = "16.22.1") {
     participantIdentities: ["a", "b"].map((puuid, i) => ({ participantId: i + 1, player: { puuid } })),
     participants: Array.from({ length: 10 }, (_, i) => ({
       participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: 1 + i,
-      stats: { win: i < 5, playerAugment1: 12, playerAugment2: 0, playerAugment3: 13, item0: 3006, item6: 3340 },
+      spell1Id: 4, spell2Id: 32,
+      stats: { win: i < 5, playerAugment1: 12, playerAugment2: 0, playerAugment3: 13, item0: 3006, item1: 3078, item6: 3340 },
     })),
   };
 }

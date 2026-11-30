@@ -19,10 +19,25 @@ export interface ChampionAugmentRate {
   matches: number;
 }
 
+export interface ChampionSpellRate {
+  champion: number;
+  spellA: number;
+  spellB: number;
+  holders: number;
+}
+
+export interface ChampionItemRate {
+  champion: number;
+  item: number;
+  holders: number;
+}
+
 export interface CollectionRates {
   patch: string;
   games: number;
   champions: ChampionRate[];
   augments: AugmentRate[];
   championAugments: ChampionAugmentRate[];
+  championSpells?: ChampionSpellRate[];
+  championItems?: ChampionItemRate[];
 }

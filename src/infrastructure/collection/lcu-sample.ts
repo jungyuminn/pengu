@@ -1,6 +1,6 @@
 import { createHash } from "crypto";
 import { InvalidSample, type MatchSample } from "../../domain/collection-match";
-import { augmentSlotsOf, itemSlotsOf, type LcuGame } from "../lcu/match-mapper";
+import { augmentSlotsOf, itemSlotsOf, spellSlotsOf, type LcuGame } from "../lcu/match-mapper";
 
 export function accountRef(puuid: string): string {
   return createHash("sha256").update(puuid).digest("hex");
@@ -50,6 +50,7 @@ export function lcuSample(raw: unknown, owner?: string) {
           const id = Number(value);
           return Number.isFinite(id) && id > 0 ? id : null;
         }),
+        spells: spellSlotsOf(row),
       };
     }),
   };

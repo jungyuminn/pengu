@@ -10,6 +10,7 @@ export interface SamplePlayer {
   account: string | null;
   augments: (number | null)[];
   items: (number | null)[];
+  spells: (number | null)[];
 }
 
 export interface MatchSample {
@@ -50,6 +51,9 @@ export function samplePatch(game: MatchSample, expectedId: number): string {
     }
     if (p.items.length !== 7 || p.items.some(id => id !== null && !positiveId(id))) {
       throw new InvalidSample("item-slot");
+    }
+    if (p.spells.length !== 2 || p.spells.some((id) => id !== null && !positiveId(id))) {
+      throw new InvalidSample("spell-slot");
     }
   }
   if (teams.get(100)?.size !== 5 || teams.get(200)?.size !== 5 || teams.get(100)?.wins === teams.get(200)?.wins) {

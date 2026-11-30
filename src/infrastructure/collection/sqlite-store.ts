@@ -6,7 +6,8 @@ import type { MatchSample } from "../../domain/collection-match";
 import { DEFAULT_SCOPE_INTERVAL_MS, FALLBACK_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { importNewMatches, type MatchImportResult } from "./sqlite-merge";
 import {
-  addMatchRates, backfillMatchClusters, backfillRates, hasMatchClusters, hasRateTables,
+  addMatchRates, backfillItemRates, backfillMatchClusters, backfillRates, backfillSpellRates,
+  dropTrioRates, hasItemRates, hasMatchClusters, hasRateTables, hasSpellRates,
   latestPatch, patchCounts, RATE_TABLES, readRates,
 } from "./sqlite-rates";
 
@@ -42,16 +43,19 @@ const schema = `
   CREATE TABLE items(platform TEXT NOT NULL, game_id INTEGER NOT NULL, participant INTEGER NOT NULL,
     slot INTEGER NOT NULL, item INTEGER NOT NULL, PRIMARY KEY(platform,game_id,participant,slot),
     FOREIGN KEY(platform,game_id,participant) REFERENCES players) WITHOUT ROWID;
+  CREATE TABLE spells(platform TEXT NOT NULL, game_id INTEGER NOT NULL, participant INTEGER NOT NULL,
+    slot INTEGER NOT NULL, spell INTEGER NOT NULL, PRIMARY KEY(platform,game_id,participant,slot),
+    FOREIGN KEY(platform,game_id,participant) REFERENCES players) WITHOUT ROWID;
   CREATE TABLE lcu_limit(id INTEGER PRIMARY KEY, next_call INTEGER NOT NULL, blocked_until INTEGER NOT NULL,
     interval_ms INTEGER NOT NULL);
   INSERT INTO lcu_limit VALUES (1,0,0,${DEFAULT_SCOPE_INTERVAL_MS});
   ${RATE_TABLES}
-  PRAGMA user_version=8;`;
+  PRAGMA user_version=14;`;
 
 export class SqliteCollectionStore implements CollectionStore {
   private readonly db: DatabaseSync;
 
-  constructor(file: string) {
+  constructor(file: string, options: { migrate?: boolean } = {}) {
     const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
     if (!sqlite) throw new Error("독립 수집기에는 node:sqlite를 지원하는 Node.js가 필요합니다 (검증 버전 24).");
     this.db = new sqlite.DatabaseSync(file);
@@ -62,16 +66,27 @@ export class SqliteCollectionStore implements CollectionStore {
       const hasKindIndex = this.hasIndex("pending_kind");
       const hasRates = hasRateTables(this.db);
       const hasClusters = hasMatchClusters(this.db);
-      const ready = Number(this.db.prepare("PRAGMA user_version").get()?.user_version) === 8
+      const hasSpells = Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='spells'").get());
+      const hasSpellsRates = hasSpellRates(this.db);
+      const hasItemsRates = hasItemRates(this.db);
+      const ready = Number(this.db.prepare("PRAGMA user_version").get()?.user_version) === 14
         && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='lcu_limit'").get())
         && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='chain_peers'").get())
         && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='items'").get())
+        && hasSpells
+        && hasSpellsRates
+        && hasItemsRates
         && hasInterval
         && hasAccount
         && hasKindIndex
         && hasRates
         && hasClusters;
       if (ready) {
+        this.adoptDefaultInterval();
+        return;
+      }
+      if (options.migrate === false) {
+        if (!hasRates) throw new Error("지원하지 않는 수집 DB입니다.");
         this.adoptDefaultInterval();
         return;
       }
@@ -137,7 +152,46 @@ export class SqliteCollectionStore implements CollectionStore {
             this.db.exec("PRAGMA user_version=8");
             version = 8;
           }
-          if (version !== 8 || !hasLimit || !hasPeers || !hasItems
+          if (version === 8 && hasLimit && hasPeers && hasItems
+              && this.hasColumn("lcu_limit", "interval_ms") && this.hasColumn("players", "account_ref")
+              && this.hasIndex("pending_kind") && hasRateTables(this.db) && hasMatchClusters(this.db)) {
+            this.db.exec(`
+              CREATE TABLE IF NOT EXISTS spells(platform TEXT NOT NULL, game_id INTEGER NOT NULL, participant INTEGER NOT NULL,
+                slot INTEGER NOT NULL, spell INTEGER NOT NULL, PRIMARY KEY(platform,game_id,participant,slot),
+                FOREIGN KEY(platform,game_id,participant) REFERENCES players) WITHOUT ROWID;
+              PRAGMA user_version=9;
+            `);
+            version = 9;
+          }
+          if (version === 9 && hasLimit && hasPeers && hasItems
+              && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='spells'").get())
+              && this.hasColumn("lcu_limit", "interval_ms") && this.hasColumn("players", "account_ref")
+              && this.hasIndex("pending_kind") && hasRateTables(this.db) && hasMatchClusters(this.db)) {
+            backfillSpellRates(this.db);
+            this.db.exec("PRAGMA user_version=10");
+            version = 10;
+          }
+          if (version === 10 && hasLimit && hasPeers && hasItems
+              && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='spells'").get())
+              && this.hasColumn("lcu_limit", "interval_ms") && this.hasColumn("players", "account_ref")
+              && this.hasIndex("pending_kind") && hasRateTables(this.db) && hasMatchClusters(this.db)
+              && hasSpellRates(this.db)) {
+            backfillItemRates(this.db);
+            this.db.exec("PRAGMA user_version=11");
+            version = 11;
+          }
+          if ((version === 11 || version === 12 || version === 13) && hasLimit && hasPeers && hasItems
+              && Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='spells'").get())
+              && this.hasColumn("lcu_limit", "interval_ms") && this.hasColumn("players", "account_ref")
+              && this.hasIndex("pending_kind") && hasRateTables(this.db) && hasMatchClusters(this.db)
+              && hasSpellRates(this.db) && hasItemRates(this.db)) {
+            dropTrioRates(this.db);
+            this.db.exec("PRAGMA user_version=14");
+            version = 14;
+          }
+          if (version !== 14 || !hasLimit || !hasPeers || !hasItems
+              || !Boolean(this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='spells'").get())
+              || !hasSpellRates(this.db) || !hasItemRates(this.db)
               || !this.hasColumn("lcu_limit", "interval_ms") || !this.hasColumn("players", "account_ref")
               || !this.hasIndex("pending_kind") || !hasRateTables(this.db) || !hasMatchClusters(this.db)) {
             throw new Error("지원하지 않는 수집 DB입니다.");
@@ -271,6 +325,7 @@ export class SqliteCollectionStore implements CollectionStore {
     );
     const augment = this.db.prepare("INSERT INTO augments VALUES(?,?,?,?,?)");
     const item = this.db.prepare("INSERT INTO items VALUES(?,?,?,?,?)");
+    const spell = this.db.prepare("INSERT INTO spells VALUES(?,?,?,?,?)");
     for (const p of game.players) {
       player.run(platform, gameId, p.participantId, p.teamId, p.championId, Number(p.win), p.account);
       p.augments.forEach((id, index) => {
@@ -278,6 +333,9 @@ export class SqliteCollectionStore implements CollectionStore {
       });
       p.items.forEach((id, index) => {
         if (id !== null) item.run(platform, gameId, p.participantId, index + 1, id);
+      });
+      p.spells.forEach((id, index) => {
+        if (id !== null) spell.run(platform, gameId, p.participantId, index + 1, id);
       });
     }
     addMatchRates(this.db, game, patch);
@@ -331,6 +389,11 @@ export class SqliteCollectionStore implements CollectionStore {
     return latestPatch(this.db);
   }
 
+  patchGames(patch: string): number {
+    const row = this.db.prepare("SELECT games FROM rate_patches WHERE patch=?").get(patch) as { games?: number } | undefined;
+    return Number(row?.games ?? 0);
+  }
+
   rates(patch: string): CollectionRates {
     return readRates(this.db, patch);
   }
@@ -349,6 +412,10 @@ export class SqliteCollectionStore implements CollectionStore {
         SELECT DISTINCT platform,game_id,participant,champion,item FROM items
         JOIN players USING(platform,game_id,participant) JOIN matches USING(platform,game_id) WHERE patch=?
         ) GROUP BY champion,item ORDER BY champion,item`).all(patch),
+      spells: this.db.prepare(`SELECT champion, spell, COUNT(*) AS holders FROM (
+        SELECT DISTINCT platform,game_id,participant,champion,spell FROM spells
+        JOIN players USING(platform,game_id,participant) JOIN matches USING(platform,game_id) WHERE patch=?
+        ) GROUP BY champion,spell ORDER BY champion,spell`).all(patch),
     };
   }
 

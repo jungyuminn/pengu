@@ -36,7 +36,7 @@ interface LcuPlayer {
   tagLine?: string;
 }
 
-interface LcuParticipant {
+export interface LcuParticipant {
   participantId?: number;
   teamId?: number;
   championId?: number;
@@ -183,6 +183,16 @@ export function augmentSlotsOf(stats: LcuStats) {
 
 export function itemSlotsOf(stats: LcuStats) {
   return [0, 1, 2, 3, 4, 5, 6].map((slot) => stats[`item${slot}` as keyof LcuStats]);
+}
+
+export function spellSlotsOf(row: LcuParticipant): (number | null)[] {
+  const stats = row.stats ?? row;
+  return [positiveSpell(row.spell1Id ?? stats.spell1Id), positiveSpell(row.spell2Id ?? stats.spell2Id)];
+}
+
+function positiveSpell(value: unknown): number | null {
+  const id = Number(value);
+  return Number.isFinite(id) && id > 0 ? id : null;
 }
 
 function augmentIdsOf(stats: LcuStats): number[] {
