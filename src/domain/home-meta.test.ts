@@ -4,6 +4,13 @@ import type { ChampionStat } from "./champion";
 import { homeMetaAugments, homeMetaChampions } from "./home-meta";
 
 describe("homeMetaChampions", () => {
+  it("puts a higher score first even when the grade is C", () => {
+    const ashe = champ(1, "애쉬", "C", 16, 45, 60);
+    const yasuo = champ(2, "야스오", "S", 8, 58, 51);
+    const teemo = champ(3, "티모", "S", 15, 54, 50);
+    expect(homeMetaChampions([ashe, yasuo, teemo]).map((row) => row.id)).toEqual([1, 2, 3]);
+  });
+
   it("puts S champions ahead of a popular C", () => {
     const ashe = champ(1, "애쉬", "C", 16, 45);
     const yasuo = champ(2, "야스오", "S", 8, 58);

@@ -4,9 +4,9 @@ import { resolveOverlay } from "./resolve-overlay";
 
 const snapshot: StatsSnapshot = {
   patch: "26.23",
-  source: "aramgg",
+  source: "local",
   syncedAt: "2026-11-24T00:00:00.000Z",
-  attribution: "Data: aramgg.com",
+  attribution: "로컬 수집",
   champions: [
     {
       id: 157,
@@ -48,7 +48,7 @@ describe("resolveOverlay", () => {
     expect(view.cards).toHaveLength(1);
     expect(view.cards[0]?.augment?.id).toBe("bees");
     expect(view.cards[0]?.catalogRank).toBe(1);
-    expect(view.cards[0]?.catalogTotal).toBe(2);
+    expect(view.cards[0]?.catalogTotal).toBe(1);
     expect(view.cards[0]?.advice).toBe("성능과 인기가 모두 좋아요");
   });
 
@@ -60,8 +60,8 @@ describe("resolveOverlay", () => {
     expect(view.cards[0]?.augment?.grade).toBe("S");
     expect(view.cards[1]?.augment?.grade).toBe("A");
     expect(view.cards[0]?.catalogRank).toBe(1);
-    expect(view.cards[1]?.catalogRank).toBe(2);
-    expect(view.cards[1]?.catalogTotal).toBe(2);
+    expect(view.cards[1]?.catalogRank).toBe(1);
+    expect(view.cards[1]?.catalogTotal).toBe(1);
   });
 
   it("shows the champion grade even without augment cards", () => {
@@ -71,7 +71,7 @@ describe("resolveOverlay", () => {
     expect(view.cards).toEqual([]);
   });
 
-  it("uses the playing champion's aramgg grade instead of the global catalog", () => {
+  it("uses the playing champion's grade instead of the global catalog", () => {
     const view = resolveOverlay(snapshot, { name: "야스오", grade: "A" }, ["벌이다!!!"], [
       {
         id: null,

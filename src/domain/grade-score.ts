@@ -1,4 +1,4 @@
-import { gradeFromScoreSigma, type Grade } from "./grade";
+import { gradeFromTopShare, type Grade } from "./grade";
 
 const BINOMIAL_VAR = 0.25;
 export const MAX_SHRINKAGE_K = 1_000_000;
@@ -28,8 +28,7 @@ export function adjustedWinRate(wins: number, games: number, tableMean: number, 
 
 export function rawScore(wins: number, games: number, tableMean: number, k: number): number {
   if (!(games > 0)) return 0;
-  const adjusted = adjustedWinRate(wins, games, tableMean, k);
-  return 50 + (adjusted - Math.sqrt(0.25 / games) - 0.5) * 100;
+  return adjustedWinRate(wins, games, tableMean, k) * 100;
 }
 
 export function clusterTrials(trials: number, clusters: number | undefined): number {
@@ -62,17 +61,50 @@ export function rawScoresForTable(
 }
 
 export function gradesFromRawScores(scores: Map<number, number>): Map<number, Grade> {
-  const values = [...scores.values()];
-  if (!values.length) return new Map();
-  const mean = values.reduce((sum, score) => sum + score, 0) / values.length;
-  if (values.length < 2) {
-    return new Map([...scores.keys()].map((id) => [id, "B"]));
+  const entries = [...scores];
+  if (!entries.length) return new Map();
+  if (entries.length < 2) return new Map(entries.map(([id]) => [id, "B"]));
+  const ordered = entries.sort((left, right) => right[1] - left[1] || left[0] - right[0]);
+  if (ordered[0]![1] === ordered[ordered.length - 1]![1]) {
+    return new Map(entries.map(([id]) => [id, "B"]));
   }
-  const sd = Math.sqrt(values.reduce((sum, score) => sum + (score - mean) ** 2, 0) / values.length);
-  if (!(sd > 0)) {
-    return new Map([...scores.keys()].map((id) => [id, "B"]));
+  const n = ordered.length;
+  const grades = new Map<number, Grade>();
+  let i = 0;
+  while (i < n) {
+    let j = i + 1;
+    while (j < n && ordered[j]![1] === ordered[i]![1]) j += 1;
+    const grade = gradeFromTopShare(i / n);
+    for (let k = i; k < j; k++) grades.set(ordered[k]![0], grade);
+    i = j;
   }
-  return new Map([...scores].map(([id, score]) => [id, gradeFromScoreSigma((score - mean) / sd)]));
+  return grades;
+}
+
+export function scoredGrades(
+  ids: number[],
+  wins: Map<number, number>,
+  trials: Map<number, number>,
+  clusters?: Map<number, number>,
+): { grades: Map<number, Grade>; scores: Map<number, number> } {
+  const scores = rawScoresForTable([...new Set(ids)], wins, trials, clusters);
+  return { grades: gradesFromRawScores(scores), scores };
+}
+
+export function scoredGradesByGroups(
+  groups: Iterable<number[]>,
+  wins: Map<number, number>,
+  trials: Map<number, number>,
+  clusters?: Map<number, number>,
+): { grades: Map<number, Grade>; scores: Map<number, number> } {
+  const grades = new Map<number, Grade>();
+  const scores = new Map<number, number>();
+  for (const ids of groups) {
+    const part = scoredGrades(ids, wins, trials, clusters);
+    for (const [id, grade] of part.grades) grades.set(id, grade);
+    for (const [id, score] of part.scores) scores.set(id, score);
+  }
+  return { grades, scores };
 }
 
 export function rankIdsByRawScore(

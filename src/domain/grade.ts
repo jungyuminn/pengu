@@ -10,28 +10,6 @@ export function tierNumber(grade: Grade): 1 | 2 | 3 | 4 | 5 {
   return 5;
 }
 
-export function gradeFromAramggTier(tier: number | string | null | undefined): Grade | null {
-  if (tier === null || tier === undefined || tier === "") {
-    return null;
-  }
-
-  if (typeof tier === "number") {
-    if (tier <= 1) return "S";
-    if (tier === 2) return "A";
-    if (tier === 3) return "B";
-    if (tier === 4) return "C";
-    return "D";
-  }
-
-  const normalized = String(tier).trim().toUpperCase();
-  if (normalized === "S+" || normalized === "S" || normalized === "T1") return "S";
-  if (normalized === "A" || normalized === "T2") return "A";
-  if (normalized === "B" || normalized === "T3") return "B";
-  if (normalized === "C" || normalized === "T4") return "C";
-  if (normalized === "D" || normalized === "T5") return "D";
-  return null;
-}
-
 export function gradeAdvice(grade: Grade | null | undefined): string {
   if (grade === "S") return "성능과 인기가 모두 좋아요";
   if (grade === "A") return "안정적으로 자주 골라요";
@@ -41,13 +19,15 @@ export function gradeAdvice(grade: Grade | null | undefined): string {
   return "";
 }
 
-export const GRADE_SIGMA_S = 1.5;
-export const GRADE_SIGMA_A = 0.5;
+export const GRADE_TOP_S = 0.06;
+export const GRADE_TOP_A = 0.3;
+export const GRADE_TOP_B = 0.72;
+export const GRADE_TOP_C = 0.96;
 
-export function gradeFromScoreSigma(z: number): Grade {
-  if (z >= GRADE_SIGMA_S) return "S";
-  if (z >= GRADE_SIGMA_A) return "A";
-  if (z >= -GRADE_SIGMA_A) return "B";
-  if (z >= -GRADE_SIGMA_S) return "C";
+export function gradeFromTopShare(share: number): Grade {
+  if (share < GRADE_TOP_S) return "S";
+  if (share < GRADE_TOP_A) return "A";
+  if (share < GRADE_TOP_B) return "B";
+  if (share < GRADE_TOP_C) return "C";
   return "D";
 }

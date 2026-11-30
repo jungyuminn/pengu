@@ -40,8 +40,13 @@ function row(partial: Partial<ChampionAugmentRow>): ChampionAugmentRow {
 
 describe("augmentCatalogPlace", () => {
   it("keeps S above A even when the A has a higher win rate", () => {
-    expect(augmentCatalogPlace([bees, eureka], "bees")).toEqual({ rank: 1, total: 2 });
-    expect(augmentCatalogPlace([bees, eureka], "eureka")).toEqual({ rank: 2, total: 2 });
+    expect(augmentCatalogPlace([bees, { ...eureka, rarity: "gold" }], "bees")).toEqual({ rank: 1, total: 2 });
+    expect(augmentCatalogPlace([bees, { ...eureka, rarity: "gold" }], "eureka")).toEqual({ rank: 2, total: 2 });
+  });
+
+  it("ranks inside the same rarity", () => {
+    expect(augmentCatalogPlace([bees, eureka], "bees")).toEqual({ rank: 1, total: 1 });
+    expect(augmentCatalogPlace([bees, eureka], "eureka")).toEqual({ rank: 1, total: 1 });
   });
 
   it("returns nothing when the augment is not in the catalog", () => {
@@ -50,7 +55,7 @@ describe("augmentCatalogPlace", () => {
 });
 
 describe("augmentChampionPlace", () => {
-  it("ranks the playing champion's augments by grade, then win rate", () => {
+  it("ranks the playing champion's augments by grade, then score", () => {
     expect(
       augmentChampionPlace(
         [row({ winRate: 42 }), row({ id: 1002, name: "유레카", grade: "S", winRate: 53 })],
@@ -71,16 +76,16 @@ describe("augmentChampionPlace", () => {
     ).toEqual({ rank: 1, total: 2 });
   });
 
-  it("puts a higher win rate first in the same grade even when the score is lower", () => {
+  it("puts a higher score first even when the grade is worse", () => {
     expect(
       augmentChampionPlace(
         [
-          row({ id: 1002, name: "유레카", grade: "A", winRate: 70, score: 51 }),
-          row({ grade: "A", winRate: 55, score: 54 }),
+          row({ id: 1002, name: "유레카", grade: "S", winRate: 70, score: 51 }),
+          row({ grade: "C", winRate: 55, score: 54 }),
         ],
         bees,
       ),
-    ).toEqual({ rank: 2, total: 2 });
+    ).toEqual({ rank: 1, total: 2 });
   });
 
   it("returns nothing when the champion has no row for the augment", () => {

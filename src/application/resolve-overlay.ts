@@ -42,13 +42,12 @@ function toCard(
     ? augmentChampionPlace(championAugments, graded) ??
       augmentCatalogPlace(snapshot?.augments ?? [], graded.id)
     : null;
-  const catalogTotal = snapshot?.augments.length ?? 0;
   return {
     slot: index,
     query: trimmed,
     augment: graded,
     catalogRank: place?.rank ?? null,
-    catalogTotal: place ? catalogTotal || place.total : null,
+    catalogTotal: place?.total ?? null,
     advice: graded ? gradeAdvice(graded.grade) : null,
   };
 }

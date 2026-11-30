@@ -27,7 +27,7 @@ function row(partial: Partial<ChampionAugmentRow>): ChampionAugmentRow {
 }
 
 describe("withChampionAugmentGrade", () => {
-  it("replaces the global grade with the champion's aramgg grade", () => {
+  it("replaces the global grade with the champion's grade", () => {
     expect(withChampionAugmentGrade(bees, [row({ grade: "C" })]).grade).toBe("C");
   });
 

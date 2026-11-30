@@ -1,22 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeAdvice, gradeFromAramggTier, gradeFromScoreSigma, tierNumber } from "./grade";
-
-describe("gradeFromAramggTier", () => {
-  it("maps numeric tiers to S-C", () => {
-    expect(gradeFromAramggTier(1)).toBe("S");
-    expect(gradeFromAramggTier(2)).toBe("A");
-    expect(gradeFromAramggTier(3)).toBe("B");
-    expect(gradeFromAramggTier(4)).toBe("C");
-    expect(gradeFromAramggTier(5)).toBe("D");
-  });
-
-  it("maps letter labels", () => {
-    expect(gradeFromAramggTier("S+")).toBe("S");
-    expect(gradeFromAramggTier("T3")).toBe("B");
-    expect(gradeFromAramggTier("D")).toBe("D");
-    expect(gradeFromAramggTier("T5")).toBe("D");
-  });
-});
+import { gradeAdvice, gradeFromTopShare, tierNumber } from "./grade";
 
 describe("tierNumber", () => {
   it("maps S-D to 1-5", () => {

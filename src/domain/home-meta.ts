@@ -1,5 +1,5 @@
 import type { AugmentStat } from "./augment";
-import { compareGradeThenWinRate } from "./augment-place";
+import { compareGradeThenScore } from "./augment-place";
 import type { ChampionStat } from "./champion";
 import type { Grade } from "./grade";
 
@@ -19,7 +19,8 @@ function takeStrong<T extends { grade: Grade; winRate: number | null; pickRate: 
   limit: number,
   fillWithA: boolean,
 ): T[] {
-  const ordered = [...rows].sort(compareGradeThenWinRate);
+  const ordered = [...rows].sort(compareGradeThenScore);
+  if (rows.some((row) => row.score != null)) return ordered.slice(0, limit);
   const s = ordered.filter((row) => row.grade === "S");
   if (!fillWithA) return (s.length ? s : ordered.filter((row) => row.grade === "A")).slice(0, limit);
   const a = ordered.filter((row) => row.grade === "A");
