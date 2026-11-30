@@ -8,15 +8,13 @@ if (process.platform === "win32") {
     /* ignore */
   }
 }
-import { resolveApiKey } from "../../application/api-key";
 import { dataRefreshLabel } from "../../application/data-refresh-label";
-import { championBuildLabel, localStatsLabel, matchHistoryLabel, statsSyncLabel } from "../../application/sync-progress";
+import { localStatsLabel } from "../../application/sync-progress";
 import { resolveOverlay } from "../../application/resolve-overlay";
-import type { AppSettings } from "../../application/ports";
 import { asThemeMode, windowBackground } from "../../domain/theme";
 import type { OverlayView } from "../../domain/augment";
 import { championTiers } from "../../application/champion-tiers";
-import { buildHomeFeed } from "../../application/home-feed";
+import { buildHomeFeed, hydrateHomeMatch } from "../../application/home-feed";
 import { matchStatsFit, type MatchFitPlayer } from "../../application/match-stats-fit";
 import { playingChampionId } from "../../application/playing-champion";
 import { createComposition } from "./composition";
@@ -58,57 +56,52 @@ if (!app.requestSingleInstanceLock()) {
   const services = createComposition(app.getPath("userData"));
   stopScreen = () => services.screen.stop();
   void services.screen.warm();
+  void services.augmentIcons.fetch();
+  void services.augmentDescriptions.fetch();
+  void services.itemIcons.fetch();
+  void services.spellIcons.fetch();
+  void services.gearNames.fetch();
   const bootSettings = await services.settings.read();
   const settingsWindow = createSettingsWindow(bootSettings.theme);
   settingsWindowRef = settingsWindow;
   bindSettingsHideOnClose(settingsWindow);
   const overlay = new OverlayHost();
   const settingsReady = waitUntilReady(settingsWindow);
-  const overlayReady = overlay.ready();
+  void overlay.ready();
 
   const pushState = async (message?: string): Promise<UiState> => {
     if (message !== undefined) lastMessage = message;
-    const settings = await services.settings.read();
-    const snapshot = await services.cache.read();
-    const session = await services.league.readSession();
-    const apiKey = resolveApiKey(settings.apiKey, services.bundledKey);
-    const [profile, augmentIcons, augmentTexts, itemIcons, spellIcons, gear] = await Promise.all([
+    const [settings, snapshot, session, profile, augmentIcons, augmentTexts] = await Promise.all([
+      services.settings.read(),
+      services.cache.read(),
+      services.league.readSession(),
       services.mayhemStore.readActive(),
       services.augmentIcons.fetch(),
       services.augmentDescriptions.fetch(),
-      services.itemIcons.fetch(),
-      services.spellIcons.fetch(),
-      services.gearNames.fetch(),
     ]);
     const state: UiState = {
       settings,
       snapshot,
       overlay: emptyOverlay(),
       leagueConnected: Boolean(session),
-      usingBuiltinKey: Boolean(apiKey) && !settings.apiKey.trim(),
       message: lastMessage,
       tiers: championTiers(snapshot?.champions ?? []),
-      home: buildHomeFeed(
-        snapshot,
-        profile,
-        augmentIcons,
-        augmentTexts,
-        itemIcons,
-        spellIcons,
-        gear.itemById,
-        gear.itemTextById,
-      ),
+      home: buildHomeFeed(snapshot, profile, augmentIcons, augmentTexts),
     };
     settingsWindow.webContents.send("pengu:state", state);
     return state;
   };
 
-  const refreshMayhem = async (forceDeep = false): Promise<void> => {
+  const pullMayhem = async (forceDeep = false): Promise<void> => {
     try {
       await services.syncMayhem.execute(forceDeep);
     } catch {
       return;
     }
+  };
+
+  const refreshMayhem = async (forceDeep = false): Promise<void> => {
+    await pullMayhem(forceDeep);
     await pushState();
   };
 
@@ -148,30 +141,18 @@ if (!app.requestSingleInstanceLock()) {
     }
   };
 
-  const runSync = async (force: boolean, deepMayhem = false): Promise<UiState> => {
-    const settings = await services.settings.read();
-    if (settings.statsSource === "local") {
-      say(localStatsLabel());
-      await services.publishLocal.execute();
+  const runSync = async (_force: boolean, deepMayhem = false): Promise<UiState> => {
+    say(localStatsLabel());
+    const published = services.publishLocal.execute().then(async () => {
       services.overlayCycle.forgetBuilds();
-      const snapshot = await services.cache.read();
-      if (!snapshot || snapshot.source !== "local") {
-        return pushState("로컬 수집 통계를 적용하지 못했습니다.");
-      }
-      say(matchHistoryLabel());
-      await refreshMayhem(deepMayhem);
-      return pushState(dataRefreshLabel(snapshot.syncedAt, snapshot.patch, snapshot.games));
+      return services.cache.read();
+    });
+    const history = pullMayhem(deepMayhem);
+    const [snapshot] = await Promise.all([published, history]);
+    if (!snapshot || snapshot.source !== "local") {
+      return pushState("로컬 수집 통계를 적용하지 못했습니다.");
     }
-    const apiKey = resolveApiKey(settings.apiKey, services.bundledKey);
-    if (!apiKey) {
-      return pushState("내장 통계 키가 없습니다.");
-    }
-    say(statsSyncLabel());
-    const result = await services.createSync(apiKey).execute(force);
-    await services.hydrate.execute((done, total) => say(championBuildLabel(done, total)));
-    say(matchHistoryLabel());
-    await refreshMayhem(deepMayhem);
-    return pushState(dataRefreshLabel(result.snapshot.syncedAt, result.snapshot.patch, result.snapshot.games));
+    return pushState(dataRefreshLabel(snapshot.syncedAt, snapshot.patch, snapshot.games));
   };
 
   let syncGate = Promise.resolve();
@@ -189,12 +170,6 @@ if (!app.requestSingleInstanceLock()) {
 
   ipcMain.handle("pengu:get-state", () => pushState());
   ipcMain.handle("pengu:sync", () => requestSync(true));
-  ipcMain.handle("pengu:save-api-key", async (_event, apiKey: string) => {
-    const current = await services.settings.read();
-    const next: AppSettings = { ...current, apiKey };
-    await services.settings.write(next);
-    return pushState("API 키를 저장했습니다.");
-  });
   ipcMain.handle("pengu:toggle-overlay", async (_event, overlayEnabled: boolean) => {
     const current = await services.settings.read();
     await services.settings.write({ ...current, overlayEnabled });
@@ -209,13 +184,33 @@ if (!app.requestSingleInstanceLock()) {
     settingsWindow.setBackgroundColor(windowBackground(next));
     return pushState();
   });
-  ipcMain.handle("pengu:set-stats-source", async (_event, source: string) => {
-    const current = await services.settings.read();
-    await services.settings.write({ ...current, statsSource: source === "local" ? "local" : "aramgg" });
-    return requestSync(true);
-  });
   ipcMain.handle("pengu:champion-detail", async (_event, championId: number) => {
     return services.loadChampionDetail.execute(Number(championId));
+  });
+  ipcMain.handle("pengu:match", async (_event, gameId: number) => {
+    const id = Number(gameId);
+    const profile = await services.mayhemStore.readActive();
+    const raw = profile?.matches.find((row) => row.gameId === id);
+    if (!profile || !raw) return null;
+    const [snapshot, augmentIcons, augmentTexts, itemIcons, spellIcons, gear] = await Promise.all([
+      services.cache.read(),
+      services.augmentIcons.fetch(),
+      services.augmentDescriptions.fetch(),
+      services.itemIcons.fetch(),
+      services.spellIcons.fetch(),
+      services.gearNames.fetch(),
+    ]);
+    return hydrateHomeMatch(
+      raw,
+      profile,
+      snapshot,
+      augmentIcons,
+      augmentTexts,
+      itemIcons,
+      spellIcons,
+      gear.itemById,
+      gear.itemTextById,
+    );
   });
   ipcMain.handle("pengu:match-fits", async (_event, players: MatchFitPlayer[]) => {
     const rows = Array.isArray(players) ? players : [];
@@ -272,15 +267,12 @@ if (!app.requestSingleInstanceLock()) {
     lastMessage = "Ctrl+Shift+P 단축키를 등록하지 못했습니다.";
   }
 
+  const bootSync = requestSync(false);
   await settingsReady;
-  await overlayReady;
-  await pushState(statsSyncLabel());
+  await pushState();
   await revealMainWindow(splash, settingsWindow, startedAt);
   createAppTray(settingsWindow);
-  void services.championCatalog.warm();
-  void services.gearNames.fetch();
-  void services.augmentIcons.fetch();
-  await requestSync(false);
+  await bootSync;
 
   let homeTicks = 0;
   let tickBusy = false;

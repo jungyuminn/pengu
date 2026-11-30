@@ -4,6 +4,7 @@ import { promisify } from "util";
 
 const execFileAsync = promisify(execFile);
 const PROCESS_TTL_MS = 5000;
+const FILE_TTL_MS = 2000;
 
 export interface Lockfile {
   port: number;

@@ -1,10 +1,15 @@
 let paintedMatchKey = "";
 let paintedMatchId = null;
 let matchFitSeq = 0;
+let loadingMatchId = null;
+
+function matchPaintKey(state, gameId, match) {
+  return [gameId, match?.players?.length ?? 0, match?.durationSec ?? 0, match?.kda ?? "", state?.snapshot?.syncedAt ?? ""].join("|");
+}
 
 function paintMatchIfChanged(state, gameId) {
   const match = findHomeMatch(state, gameId);
-  const key = [gameId, match?.players?.length ?? 0, match?.durationSec ?? 0, match?.kda ?? "", state?.snapshot?.syncedAt ?? ""].join("|");
+  const key = matchPaintKey(state, gameId, match);
   const pane = document.querySelector("#championDetail");
   if (key === paintedMatchKey && pane.querySelector("[data-match-root]")) return;
   const switched = paintedMatchId != null && paintedMatchId !== gameId;
@@ -16,6 +21,7 @@ function paintMatchIfChanged(state, gameId) {
 function resetMatchPaint() {
   paintedMatchKey = "";
   paintedMatchId = null;
+  loadingMatchId = null;
   matchFitSeq += 1;
 }
 
@@ -25,13 +31,41 @@ function paintMatchView(match, switched) {
     pane.innerHTML = `<p class="empty">이 판을 찾을 수 없습니다.</p>`;
     return;
   }
-  preloadIcons(matchDetailIcons(match));
-  const first = !pane.querySelector("[data-match-root]");
-  pane.innerHTML = matchDetailHtml(match, {});
-  const root = pane.querySelector("[data-match-root]");
-  if (first || switched) restartAnim(root, "detail-enter");
-  if (switched || first) pane.scrollTop = 0;
+  const existing = pane.querySelector("[data-match-root]");
+  if (!existing || switched) {
+    preloadIcons(matchDetailIcons(match));
+    pane.innerHTML = matchDetailHtml(match, {});
+    restartAnim(pane.querySelector("[data-match-root]"), "detail-enter");
+    pane.scrollTop = 0;
+  }
+  if (!match.players?.length) {
+    void loadMatchBoard(match.gameId);
+    return;
+  }
+  if (pane.querySelector("[data-scoreboard]")) return;
   void fillMatchFits(match, match.gameId);
+}
+
+async function loadMatchBoard(gameId) {
+  if (!window.pengu?.match || loadingMatchId === gameId) return;
+  loadingMatchId = gameId;
+  try {
+    const full = await window.pengu.match(gameId);
+    if (!full || selectedMatchId !== gameId) return;
+    const matches = latestState.home?.matches ?? [];
+    const index = matches.findIndex((row) => row.gameId === gameId);
+    if (index >= 0) matches[index] = full;
+    paintedMatchKey = matchPaintKey(latestState, gameId, full);
+    if (!document.querySelector("[data-match-root]")) {
+      paintMatchView(full, false);
+      return;
+    }
+    void fillMatchFits(full, gameId);
+  } catch {
+    return;
+  } finally {
+    if (loadingMatchId === gameId) loadingMatchId = null;
+  }
 }
 
 function findHomeMatch(state, gameId) {
@@ -40,28 +74,29 @@ function findHomeMatch(state, gameId) {
 
 async function fillMatchFits(match, gameId) {
   const seq = ++matchFitSeq;
-  const players = match.players ?? [];
-  if (!players.length || !window.pengu?.matchFits) return;
+  const teams = teamsOf(match.players ?? []);
+  if (!teams) return;
+  let fits = {};
   try {
-    const fits = await window.pengu.matchFits(
-      players.map((row, index) => ({
-        key: String(index),
-        championId: row.championId,
-        itemIds: (row.items ?? []).map((item) => item.id),
-        augmentIds: (row.augments ?? []).map((item) => item.id),
-      })),
-    );
-    if (seq !== matchFitSeq || selectedMatchId !== gameId) return;
-    const pane = document.querySelector("#championDetail");
-    const body = pane.querySelector("[data-match-body]");
-    if (!body) return;
-    const teams = teamsOf(match.players ?? []);
-    if (!teams) return;
-    body.innerHTML = `<div data-scoreboard>${scoreboardHtml(teams, fits ?? {})}</div>`;
-    restartAnim(body, "body-in");
+    if (window.pengu?.matchFits) {
+      fits =
+        (await window.pengu.matchFits(
+          teams.ally.concat(teams.enemy).map((row) => ({
+            key: row.fitKey,
+            championId: row.championId,
+            itemIds: (row.items ?? []).map((item) => item.id),
+            augmentIds: (row.augments ?? []).map((item) => item.id),
+          })),
+        )) ?? {};
+    }
   } catch {
-    return;
+    fits = {};
   }
+  if (seq !== matchFitSeq || selectedMatchId !== gameId) return;
+  const body = document.querySelector("#championDetail [data-match-body]");
+  if (!body) return;
+  body.innerHTML = `<div data-scoreboard>${scoreboardHtml(teams, fits)}</div>`;
+  restartAnim(body, "body-in");
 }
 
 function matchDetailHtml(match, fits = {}) {
@@ -76,7 +111,7 @@ function matchDetailHtml(match, fits = {}) {
       </div>
     </header>
     <div data-match-body>
-      ${teams ? `<div data-scoreboard>${scoreboardHtml(teams, fits)}</div>` : `<p class="note">이 판은 목록만 있습니다. 롤을 켜 두면 스코어보드를 채웁니다.</p>`}
+      ${teams ? `<div data-scoreboard>${scoreboardHtml(teams, fits)}</div>` : `<p class="note">스코어보드 불러오는 중...</p>`}
     </div>
   </div>`;
 }

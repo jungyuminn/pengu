@@ -2,13 +2,12 @@ import { contextBridge, ipcRenderer } from "electron";
 
 contextBridge.exposeInMainWorld("pengu", {
   getState: () => ipcRenderer.invoke("pengu:get-state"),
-  saveApiKey: (apiKey: string) => ipcRenderer.invoke("pengu:save-api-key", apiKey),
   toggleOverlay: (enabled: boolean) => ipcRenderer.invoke("pengu:toggle-overlay", enabled),
   setTheme: (theme: string) => ipcRenderer.invoke("pengu:set-theme", theme),
-  setStatsSource: (source: string) => ipcRenderer.invoke("pengu:set-stats-source", source),
   sync: () => ipcRenderer.invoke("pengu:sync"),
   preview: () => ipcRenderer.invoke("pengu:preview"),
   championDetail: (championId: number) => ipcRenderer.invoke("pengu:champion-detail", championId),
+  match: (gameId: number) => ipcRenderer.invoke("pengu:match", gameId),
   matchFits: (players: unknown) => ipcRenderer.invoke("pengu:match-fits", players),
   minimize: () => ipcRenderer.invoke("pengu:window-minimize"),
   closeWindow: () => ipcRenderer.invoke("pengu:window-close"),

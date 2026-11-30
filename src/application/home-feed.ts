@@ -3,7 +3,8 @@ import type { ChampionStat } from "../domain/champion";
 import type { Grade } from "../domain/grade";
 import { homeMetaAugments, homeMetaChampions } from "../domain/home-meta";
 import { averageKda, formatKda } from "../domain/kda";
-import type { MayhemProfile } from "../domain/mayhem";
+import type { MayhemMatch, MayhemProfile } from "../domain/mayhem";
+import { pickMvpIndex } from "../domain/match-mvp";
 import { patchNotesLabel } from "../domain/patch-notes";
 import { sampleCountLabel } from "./data-refresh-label";
 import { toHomePlayers, type HomeMatchAssets, type HomeMatchPlayer } from "./home-match-players";
@@ -99,31 +100,64 @@ export function buildHomeFeed(
     wins,
     winRate: matches.length ? (wins / matches.length) * 100 : null,
     kda: averageKda(matches),
-    matches: matches.slice(0, HOME_MATCHES).map((row) => {
-      const players = toHomePlayers(row, profile?.puuid ?? "", champions, augments, assets);
-      return {
-        gameId: row.gameId,
-        playedAt: row.playedAt,
-        championId: row.championId,
-        championName: championName(champions, row.championId),
-        championIconUrl: champions.find((item) => item.id === row.championId)?.iconUrl ?? null,
-        win: row.win,
-        kills: row.kills,
-        deaths: row.deaths,
-        assists: row.assists,
-        kda: formatKda(row.kills, row.deaths, row.assists),
-        durationSec: row.durationSec || 0,
-        mvp: players.some((player) => player.self && player.mvp),
-        augments: row.augmentIds.map((id) => ({
-          id,
-          name: augmentName(augments, id),
-          iconUrl: augmentIcons.get(id) ?? null,
-          description: augmentTexts.get(id) ?? null,
-        })),
-        players,
-      };
-    }),
+    matches: matches.slice(0, HOME_MATCHES).map((row) => listedMatch(row, profile, champions, augments, assets)),
   };
+}
+
+export function hydrateHomeMatch(
+  match: MayhemMatch,
+  profile: MayhemProfile,
+  snapshot: StatsSnapshot | null,
+  augmentIcons: Map<number, string>,
+  augmentTexts: Map<number, string> = new Map(),
+  itemIcons: Map<string, string> = new Map(),
+  spellIcons: Map<string, string> = new Map(),
+  itemNames: Map<number, string> = new Map(),
+  itemTexts: Map<number, string> = new Map(),
+): HomeMatch {
+  const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, spellIcons };
+  const listed = listedMatch(match, profile, snapshot?.champions ?? [], snapshot?.augments ?? [], assets);
+  return {
+    ...listed,
+    players: toHomePlayers(match, profile.puuid, snapshot?.champions ?? [], snapshot?.augments ?? [], assets),
+  };
+}
+
+function listedMatch(
+  row: MayhemMatch,
+  profile: MayhemProfile | null,
+  champions: ChampionStat[],
+  augments: AugmentStat[],
+  assets: HomeMatchAssets,
+): HomeMatch {
+  return {
+    gameId: row.gameId,
+    playedAt: row.playedAt,
+    championId: row.championId,
+    championName: championName(champions, row.championId),
+    championIconUrl: champions.find((item) => item.id === row.championId)?.iconUrl ?? null,
+    win: row.win,
+    kills: row.kills,
+    deaths: row.deaths,
+    assists: row.assists,
+    kda: formatKda(row.kills, row.deaths, row.assists),
+    durationSec: row.durationSec || 0,
+    mvp: isSelfMvp(row, profile?.puuid ?? ""),
+    augments: row.augmentIds.map((id) => ({
+      id,
+      name: augmentName(augments, id),
+      iconUrl: assets.augmentIcons.get(id) ?? null,
+      description: assets.augmentTexts.get(id) ?? null,
+    })),
+    players: [],
+  };
+}
+
+function isSelfMvp(match: MayhemMatch, puuid: string): boolean {
+  const players = match.players ?? [];
+  if (!puuid || players.length < 2) return false;
+  const index = pickMvpIndex(players);
+  return index != null && players[index]?.puuid === puuid;
 }
 
 function toHomeChampion(item: ChampionStat): HomeChampion {

@@ -4,13 +4,13 @@ let selectedMatchId = null;
 function paintHome(state) {
   const pane = document.querySelector("#championDetail");
   const home = state?.home ?? {};
-  preloadIcons(metaIcons(home));
+  const first = !pane.querySelector("[data-home-root]");
   pane.innerHTML = `<div class="home" data-home-root>
     ${metaHeadHtml(home)}
     ${metaChampionsHtml(home.metaChampions)}
     ${metaAugmentsHtml(home.metaAugments)}
   </div>`;
-  restartAnim(pane.querySelector("[data-home-root]"), "detail-enter");
+  if (!first) restartAnim(pane.querySelector("[data-home-root]"), "detail-enter");
 }
 
 function paintMeIfChanged(state) {
@@ -40,7 +40,6 @@ function paintMe(state) {
   if (!pane) return;
   const home = state?.home ?? {};
   const connected = Boolean(state?.leagueConnected);
-  preloadIcons(matchIcons(home));
   pane.innerHTML = `<div class="me" data-me-root>${myMayhemHtml(home, connected)}</div>`;
   highlightMatch();
 }
@@ -167,7 +166,7 @@ function streakMark(row, index) {
 function matchRow(row, index) {
   const name = escapeHtml(row.championName || `#${row.championId}`);
   const augs = (row.augments ?? [])
-    .map((item) => icon(item.iconUrl, item.name))
+    .map((item) => icon(item.iconUrl, item.name, true))
     .filter(Boolean)
     .join("");
   const win = Boolean(row.win);
@@ -175,7 +174,7 @@ function matchRow(row, index) {
   return `<button type="button" class="match-row ${win ? "win" : "loss"}${row.mvp ? " mvp" : ""}${active}${augs ? " has-augs" : ""}" style="--i:${index}" data-game-id="${row.gameId}">
     <span class="row-hit">
       <span class="match-bar" aria-hidden="true"></span>
-      ${icon(row.championIconUrl, row.championName) || `<span class="champ-slot" aria-hidden="true"></span>`}
+      ${icon(row.championIconUrl, row.championName, true) || `<span class="champ-slot" aria-hidden="true"></span>`}
       <span class="who">
         <span class="name"><span class="name-text">${name}</span>${row.mvp ? `<em class="mvp-tag">MVP</em>` : ""}</span>
         <span class="kda">${row.kills}/${row.deaths}/${row.assists}${kdaRatioHtml(row.kda)}</span>
@@ -195,31 +194,12 @@ function matchAugment(item) {
 
 function profileMark(url, name) {
   if (!url) return "";
-  const cached = preloadIcon(url);
-  const wait = cached.complete && cached.naturalWidth ? "" : " icon-wait";
-  return `<img class="me-icon${wait}" src="${escapeHtml(url)}" alt="${escapeHtml(name)}" decoding="async" onerror="this.remove()" />`;
+  return `<img class="me-icon" src="${escapeHtml(url)}" alt="${escapeHtml(name)}" decoding="async" onerror="this.remove()" />`;
 }
 
 function riotId(account) {
   if (!account?.gameName) return "내 증바람";
   return account.tagLine ? `${account.gameName}#${account.tagLine}` : account.gameName;
-}
-
-function metaIcons(home) {
-  return [
-    ...(home.metaChampions ?? []).map((item) => item.iconUrl),
-    ...(home.metaAugments ?? []).map((item) => item.iconUrl),
-  ];
-}
-
-function matchIcons(home) {
-  return [
-    home.account?.iconUrl,
-    ...(home.matches ?? []).flatMap((row) => [
-      row.championIconUrl,
-      ...(row.augments ?? []).map((item) => item.iconUrl),
-    ]),
-  ];
 }
 
 function mePaneOpen() {

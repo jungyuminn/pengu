@@ -1,5 +1,4 @@
 const overlayEnabled = document.querySelector("#overlayEnabled");
-const localStats = document.querySelector("#localStats");
 const darkMode = document.querySelector("#darkMode");
 const prefsBtn = document.querySelector("#prefsBtn");
 const prefsMenu = document.querySelector("#prefsMenu");
@@ -8,7 +7,6 @@ const textSwap = new WeakMap();
 
 function paint(state) {
   overlayEnabled.checked = state.settings.overlayEnabled;
-  localStats.checked = state.settings.statsSource === "local";
   applyTheme(state.settings.theme);
   setText("#league", state.leagueConnected ? "롤 연결" : "롤 대기");
   setMessage(state.message);
@@ -61,7 +59,7 @@ function swapMeta(node, next, live) {
 }
 
 function isBusyMessage(message) {
-  return /받는 중|불러오는 중|적용하는 중/.test(String(message ?? ""));
+  return /받아오는 중|받는 중|불러오는 중|적용하는 중/.test(String(message ?? ""));
 }
 
 function setBusy(message) {
@@ -72,7 +70,9 @@ function setBusy(message) {
     status.setAttribute("aria-busy", busy ? "true" : "false");
   }
   const sync = document.querySelector("#sync");
-  if (sync && !sync.dataset.pending) sync.disabled = busy;
+  if (!sync) return;
+  sync.classList.toggle("is-busy", busy);
+  if (!sync.dataset.pending) sync.disabled = busy;
 }
 
 function messageKind(message) {
@@ -178,24 +178,19 @@ window.addEventListener("DOMContentLoaded", async () => {
   overlayEnabled.addEventListener("change", async () => {
     paint(await window.pengu.toggleOverlay(overlayEnabled.checked));
   });
-  localStats.addEventListener("change", async () => {
-    localStats.disabled = true;
-    try {
-      paint(await window.pengu.setStatsSource(localStats.checked ? "local" : "aramgg"));
-    } finally {
-      localStats.disabled = false;
-    }
-  });
   document.querySelector("#sync")?.addEventListener("click", async () => {
     const button = document.querySelector("#sync");
     if (!button || button.disabled) return;
     button.disabled = true;
     button.dataset.pending = "1";
+    button.classList.add("is-busy");
     try {
       paint(await window.pengu.sync());
     } finally {
       delete button.dataset.pending;
-      button.disabled = isBusyMessage(shownMessage);
+      const busy = isBusyMessage(shownMessage);
+      button.disabled = busy;
+      button.classList.toggle("is-busy", busy);
     }
   });
   document.querySelector("#preview")?.addEventListener("click", async () => {

@@ -482,7 +482,6 @@ html.me-closed .board {
 }
 
 .aug-row[data-tip],
-.trio-aug[data-tip],
 .match-aug[data-tip],
 .item-slot[data-tip],
 .icon-card[data-tip] {
@@ -571,40 +570,6 @@ html.me-closed .board {
 .skill {
   font-size: 18px;
   font-weight: 700;
-}
-
-.trio {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  background: var(--surface);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-
-.trio-aug {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.trio-aug img {
-  width: 28px;
-  height: 28px;
-  border-radius: 6px;
-  background: var(--icon-well);
-  flex-shrink: 0;
-}
-
-.trio .rates {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,6 +1,12 @@
 import https from "https";
 import { readLockfile, type Lockfile } from "./lockfile";
 
+const agent = new https.Agent({
+  keepAlive: true,
+  maxSockets: 8,
+  rejectUnauthorized: false,
+});
+
 export class LcuHttpError extends Error {
   constructor(readonly status: number, readonly retryAfter?: string) {
     super(`LCU ${status}`);
@@ -11,11 +17,11 @@ export function isLcuMissing(error: unknown): boolean {
   return error instanceof LcuHttpError && (error.status === 400 || error.status === 404 || error.status === 500);
 }
 
-export async function lcuGetJson<T>(pathname: string): Promise<T | null> {
-  const lockfile = await readLockfile();
-  if (!lockfile) return null;
+export async function lcuGetJson<T>(pathname: string, lockfile?: Lockfile | null): Promise<T | null> {
+  const live = lockfile === undefined ? await readLockfile() : lockfile;
+  if (!live) return null;
   try {
-    return await lcuRequest<T>(lockfile, pathname);
+    return await lcuRequest<T>(live, pathname);
   } catch {
     return null;
   }
@@ -36,6 +42,7 @@ export function lcuRequest<T>(
         port: lockfile.port,
         path: pathname,
         method,
+        agent,
         rejectUnauthorized: false,
         headers: {
           Authorization: `Basic ${token}`,

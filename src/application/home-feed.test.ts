@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StatsSnapshot } from "../domain/augment";
-import { buildHomeFeed } from "./home-feed";
+import { buildHomeFeed, hydrateHomeMatch } from "./home-feed";
 
 describe("buildHomeFeed", () => {
   it("picks overall S champions and augments for the patch meta", () => {
@@ -61,6 +61,7 @@ describe("buildHomeFeed", () => {
     expect(feed.matches[0]?.kda).toBe("9.50");
     expect(feed.matches[0]?.mvp).toBe(false);
     expect(feed.matches[1]?.kda).toBe("0.57");
+    expect(feed.matches[0]?.players).toEqual([]);
     expect(feed.matches[0]?.augments[0]).toEqual({
       id: 1001,
       name: "은1",
@@ -93,13 +94,42 @@ describe("buildHomeFeed", () => {
       ],
     }, new Map());
     expect(feed.matches[0]?.mvp).toBe(true);
+    expect(feed.matches[0]?.players).toEqual([]);
+  });
+
+  it("fills a match board only when that game is opened", () => {
+    const profile = {
+      puuid: "p",
+      gameName: "펭귄",
+      tagLine: "KR1",
+      matches: [
+        {
+          gameId: 3,
+          playedAt: 1,
+          championId: 2,
+          win: false,
+          kills: 16,
+          deaths: 3,
+          assists: 8,
+          durationSec: 900,
+          augmentIds: [],
+          players: [
+            boardPlayer({ puuid: "p", championId: 2, win: false, kills: 16, deaths: 3, assists: 8, damage: 38000 }),
+            boardPlayer({ puuid: "foe", teamId: 200, win: true, kills: 9, deaths: 6, assists: 4, damage: 16000 }),
+          ],
+        },
+      ],
+    };
+    const board = hydrateHomeMatch(profile.matches[0]!, profile, snapshot(), new Map());
+    expect(board.players).toHaveLength(2);
+    expect(board.players[0]?.self).toBe(true);
   });
 });
 
 function snapshot(): StatsSnapshot {
   return {
     patch: "16.23",
-    source: "aramgg",
+    source: "local",
     syncedAt: "now",
     attribution: "",
     champions: [

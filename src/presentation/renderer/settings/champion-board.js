@@ -13,23 +13,48 @@ let paintedDetailId = null;
 let latestTiers = [];
 let latestState = { home: {}, leagueConnected: false };
 let paintedAt = "";
+let paintedListKey = "";
 let paintedHomeKey = "";
 let requestSeq = 0;
 let followedChampionId = null;
 
 function paintBoard(state) {
-  latestState = state;
-  latestTiers = state.tiers ?? [];
-  preloadIcons(latestTiers.flatMap((group) => group.champions.map((item) => item.iconUrl)));
+  latestState = keepHydratedMatches(state, latestState);
+  latestTiers = latestState.tiers ?? [];
+  const nextList = listKey(latestTiers);
+  if (nextList !== paintedListKey) {
+    paintedListKey = nextList;
+    renderList();
+  }
   const stamp = state.snapshot?.syncedAt ?? "";
   if (stamp !== paintedAt) {
     paintedAt = stamp;
-    renderList();
     if (stamp && selectedId != null) void openChampion(selectedId, false, true);
   }
   paintMeIfChanged(state);
   if (selectedMatchId != null) paintMatchIfChanged(state, selectedMatchId);
   else if (selectedId == null) paintHomeIfChanged(state);
+}
+
+function keepHydratedMatches(next, prev) {
+  const prevRows = prev?.home?.matches;
+  const nextRows = next?.home?.matches;
+  if (!next?.home || !nextRows?.length || !prevRows?.length) return next;
+  next.home.matches = nextRows.map((row) => {
+    const old = prevRows.find((item) => item.gameId === row.gameId);
+    if (old?.players?.length && !row.players?.length) {
+      return { ...row, players: old.players };
+    }
+    return row;
+  });
+  return next;
+}
+
+function listKey(tiers) {
+  return (tiers ?? [])
+    .flatMap((group) => group.champions ?? [])
+    .map((item) => `${item.id}:${item.grade}`)
+    .join(",");
 }
 
 let listSwapSeq = 0;
@@ -55,7 +80,7 @@ function renderList(fromSearch) {
     tierList.innerHTML = html;
     filterRows(query);
     if (listWrap) listWrap.scrollTop = scroll;
-    if (prefersReducedMotion()) return;
+    if (!hadRows || prefersReducedMotion()) return;
     restartAnim(tierList, "list-in");
   };
   if (!hadRows || prefersReducedMotion()) {
@@ -98,7 +123,7 @@ function championRow(item, rank) {
   return `<button type="button" class="champ-row${active}" data-id="${item.id}" data-search="${escapeHtml(item.searchText || "")}">
     <span class="rank">${rank}</span>
     <span class="champ-col">
-      ${icon(item.iconUrl, item.names.ko)}
+      ${icon(item.iconUrl, item.names.ko, true)}
       <span class="name">${escapeHtml(item.names.ko)}</span>
     </span>
     ${gradeLetter(item.grade)}
@@ -287,6 +312,7 @@ function fromList(item) {
     grade: item.grade,
     winRate: item.winRate,
     pickRate: item.pickRate,
+    score: item.score ?? null,
     patch: "",
     augments: [],
     skillOrder: "",
@@ -337,12 +363,7 @@ function bodyHtml(detail) {
       ${stat("픽률", pct(detail.pickRate, 2))}
     </dl>
     ${augmentSections(detail)}
-    ${iconSection("코어 아이템", detail.coreItems, true)}
-    ${
-      detail.trios?.length
-        ? `<section class="section"><h2>증강 조합</h2>${detail.trios.map(trioRow).join("")}</section>`
-        : ""
-    }
+    ${iconSection("코어 아이템", detail.coreItems)}
   `;
 }
 
@@ -372,14 +393,6 @@ function augmentSections(detail) {
   </section>`;
 }
 
-function trioRow(trio) {
-  const pieces = trio.icons?.length ? trio.icons : (trio.names ?? []).map((name) => ({ name, iconUrl: null }));
-  const body = pieces.length
-    ? pieces.map((item) => `<span class="trio-aug"${tipAttr(item.description)}>${icon(item.iconUrl, item.name)}<span>${escapeHtml(item.name)}</span></span>`).join("")
-    : escapeHtml((trio.names ?? []).join(" · "));
-  return `<div class="trio">${body}<span class="rates">${pct(trio.winRate)}</span></div>`;
-}
-
 function compareAugmentRows(left, right) {
   const grade = (tierNumber(left.grade) ?? 9) - (tierNumber(right.grade) ?? 9);
   if (grade !== 0) return grade;
@@ -406,11 +419,10 @@ function stat(label, value) {
   return `<div class="stat"><dt>${label}</dt><dd>${value}</dd></div>`;
 }
 
-function icon(url, name) {
+function icon(url, name, lazy = false) {
   if (!url) return "";
-  const cached = preloadIcon(url);
-  const wait = cached.complete && cached.naturalWidth ? "" : ' class="icon-wait"';
-  return `<img${wait} src="${escapeHtml(url)}" alt="${escapeHtml(name)}" decoding="async" />`;
+  const loading = lazy ? ' loading="lazy"' : "";
+  return `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" decoding="async"${loading} />`;
 }
 
 function pct(value, digits = 1) {

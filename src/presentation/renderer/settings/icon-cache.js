@@ -1,15 +1,10 @@
 const warmed = new Map();
-const warmRoot = document.createElement("div");
-warmRoot.hidden = true;
-warmRoot.setAttribute("aria-hidden", "true");
-document.body.append(warmRoot);
 
 function preloadIcon(url) {
   if (!url || warmed.has(url)) return warmed.get(url);
   const image = new Image();
   image.src = url;
   warmed.set(url, image);
-  warmRoot.append(image);
   return image;
 }
 
@@ -22,7 +17,6 @@ document.addEventListener(
   (event) => {
     const image = event.target;
     if (!(image instanceof HTMLImageElement)) return;
-    if (warmRoot.contains(image)) return;
     if (!image.classList.contains("icon-wait")) return;
     image.classList.remove("icon-wait");
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -48,15 +42,6 @@ document.addEventListener(
 
 function fallbackAugmentIcon(src, tried) {
   if (!src) return null;
-  if (!tried && src.includes("cdn.dtodo.cn/hextech/augment-icons/")) {
-    return {
-      tried: "cherry",
-      url: src.replace(
-        /https:\/\/cdn\.dtodo\.cn\/hextech\/augment-icons\//i,
-        "https://raw.communitydragon.org/latest/game/assets/ux/cherry/augments/icons/",
-      ),
-    };
-  }
   if (tried !== "kiwi" && src.includes("/cherry/augments/icons/")) {
     return { tried: "kiwi", url: src.replace("/cherry/", "/kiwi/") };
   }

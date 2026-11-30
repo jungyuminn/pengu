@@ -50,24 +50,21 @@
       </label>
       <p class="prefs-hint">게임 안에서 코어 아이템. 증강 카드가 뜨면 등급을 자동으로 띄웁니다. 전체화면은 테두리 없는 창으로 맞춥니다.</p>
       <label class="prefs-row">
-        로컬 수집 통계
-        <input id="localStats" class="switch" type="checkbox" />
-      </label>
-      <p class="prefs-hint">수집한 승률·픽률로 바꿉니다. 끄면 다시 aramgg입니다. 이름·아이콘·코어 템은 그대로입니다.</p>
-      <label class="prefs-row">
         다크 모드
         <input id="darkMode" class="switch" type="checkbox" checked />
       </label>
     </div>
 
     <div class="toolbar">
-      <button id="sync" type="button">새로고침</button>
+      <button id="sync" type="button">
+        <span class="spin" aria-hidden="true"></span>
+        새로고침
+      </button>
       <button id="preview" type="button" hidden>테스트</button>
       <span class="meta" hidden>
         <span id="league">-</span>
       </span>
       <span id="syncStatus" class="status">
-        <span class="spin" aria-hidden="true"></span>
         <span id="message" class="message"></span>
       </span>
     </div>
