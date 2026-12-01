@@ -211,6 +211,10 @@ export class SqliteCollectionStore implements CollectionStore {
     return importNewMatches(this.db, sourceFile);
   }
 
+  addMatch(game: MatchSample, patch: string): boolean {
+    return this.transaction(() => this.save(game, patch));
+  }
+
   private adoptDefaultInterval() {
     this.db.prepare(
       "UPDATE lcu_limit SET interval_ms=? WHERE id=1 AND interval_ms < ?",

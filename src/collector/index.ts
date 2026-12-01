@@ -17,6 +17,10 @@ import { LcuHttpError } from "../infrastructure/lcu/request";
 import { loadCollectorMail, notifyCollectorStop } from "../infrastructure/collection/notify-stop";
 import { sendCollectorMail } from "../infrastructure/collection/smtp-alert";
 import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
+import { HubMatchRelay } from "../infrastructure/collection/hub-client";
+import { loadHubConfig } from "../infrastructure/collection/hub-config";
+import { RelayCollectionStore } from "../application/relay-collection-store";
+import { runHub } from "./hub-cli";
 import { runScopeCommand } from "./scope-cli";
 
 const usage = `Pengu 통계 수집기
@@ -34,6 +38,7 @@ const usage = `Pengu 통계 수집기
   publish [패치]              수집 승률을 Pengu 통계 캐시에 덮어씀
   abandon                     남은 대기 작업 폐기 (완료한 경기는 보존)
   merge <다른.sqlite>         다른 수집 DB의 새 경기만 중복 없이 합침
+  hub                         다른 수집기가 경기를 올리는 허브
   alert-test                  알림 메일 시험 발송
   --db <파일>                 SQLite 경로 지정
   --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)`;
@@ -59,7 +64,7 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, "alert-test": 0 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
@@ -88,6 +93,13 @@ async function main() {
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   try {
+    const hub = await loadHubConfig(path.dirname(file));
+    if (command === "hub") {
+      if (!hub?.listen) throw new Error(`${path.dirname(file)}\\hub.json에 token과 listen을 넣으세요.`);
+      const penguDir = path.resolve(values.pengu ?? path.join(process.env.APPDATA ?? homedir(), "Pengu"));
+      await runHub(store, hub, penguDir, interrupt.signal);
+      return;
+    }
     if (command === "status") { print(store.progress()); return; }
     if (command === "stats") { print(args[0] ? store.stats(args[0]) : store.patches()); return; }
     if (command === "publish") {
@@ -144,7 +156,10 @@ async function main() {
     const run = resume ? previous!.id : store.start(kind === "archive" || kind === "chain" ? kind : "current", location, seed);
     store.setState(run, "running");
     try {
-      await collectMatches(source, store, run, () => interrupt.signal.aborted);
+      const jobs = hub?.url && !hub.listen
+        ? new RelayCollectionStore(store, new HubMatchRelay(hub.url, hub.token, path.join(path.dirname(file), "hub-outbox.jsonl")))
+        : store;
+      await collectMatches(source, jobs, run, () => interrupt.signal.aborted);
       if (interrupt.signal.aborted) store.setState(run, "paused");
     } catch (error) {
       if (interrupt.signal.aborted && error instanceof Error && error.name === "AbortError") {
