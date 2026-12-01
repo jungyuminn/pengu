@@ -41,13 +41,6 @@ function paint(view) {
     return;
   }
 
-  if (view.champion && !armCards && !build) {
-    root.hidden = false;
-    root.dataset.mode = "pick";
-    root.innerHTML = `<div class="champion">${gradeLetter(view.champion.grade, "lg")}</div>`;
-    return;
-  }
-
   const slotCount = Math.max(3, cardRows.length);
   root.style.setProperty("--offer-slots", String(slotCount));
   const cards = offerSlots(cardRows, slotCount);

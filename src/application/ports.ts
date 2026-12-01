@@ -31,6 +31,11 @@ export interface LeagueReader {
   readSession(): Promise<LeagueSession | null>;
 }
 
+export interface ChampSelectSpells {
+  apply(championId: number | null): Promise<void>;
+  reset(): void;
+}
+
 export interface LeagueWindowModeStore {
   read(): Promise<number | null>;
   write(mode: number): Promise<void>;

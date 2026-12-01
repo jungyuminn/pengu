@@ -78,7 +78,7 @@ class RecordingScreen implements ScreenReader {
 }
 
 describe("OverlayCycle", () => {
-  it("hides the item build in champ select", async () => {
+  it("hides the overlay in champ select", async () => {
     const screen = new RecordingScreen();
     const cycle = new OverlayCycle(
       new MemoryCache(withAugments),
@@ -88,11 +88,10 @@ describe("OverlayCycle", () => {
       { itemsFor: async () => [{ name: "삼위일체", iconUrl: "trinity.png" }] },
     );
 
-    const { view } = await cycle.tick();
-    expect(view.visible).toBe(true);
-    expect(view.build).toEqual([]);
-    expect(view.cards).toEqual([]);
-    expect(view.champion).toEqual({ name: "야스오", grade: "A" });
+    const { view, pinWindow } = await cycle.tick();
+    expect(view.visible).toBe(false);
+    expect(view.champion).toBeNull();
+    expect(pinWindow).toBe(false);
     expect(screen.calls).toBe(0);
   });
 
@@ -106,6 +105,28 @@ describe("OverlayCycle", () => {
     const { view } = await cycle.tick();
     expect(view.visible).toBe(false);
     expect(view.champion).toBeNull();
+  });
+
+  it("applies collected spells once the champ select champion is known", async () => {
+    const champions: Array<number | null> = [];
+    const cycle = new OverlayCycle(
+      new MemoryCache(withAugments),
+      new FixedLeague({ phase: "ChampSelect", championId: 157, championName: null }),
+      new RecordingScreen(),
+      { read: async () => null },
+      { itemsFor: async () => [] },
+      () => undefined,
+      {
+        apply: async (championId) => {
+          champions.push(championId);
+        },
+        reset() {},
+      },
+    );
+
+    await cycle.tick();
+    await cycle.tick();
+    expect(champions).toEqual([157, 157]);
   });
 
   it("checks core items the player already bought", async () => {
@@ -508,6 +529,24 @@ describe("OverlayCycle", () => {
 
     const { view } = await cycle.tick();
     expect(view.cards.find((card) => card.augment?.id === "bees")?.augment?.grade).toBe("C");
+  });
+
+  it("does not seat augment cards when the hunt has no offer frames", async () => {
+    const screen = new RecordingScreen();
+    screen.titles = [];
+    screen.cardCount = 0;
+    const cycle = new OverlayCycle(
+      new MemoryCache(withAugments),
+      new FixedLeague({ phase: "InProgress", championId: 157, championName: null }),
+      screen,
+      new FixedLive({ gameTime: 12, level: 3, isDead: false }),
+      { itemsFor: async () => [{ name: "삼위일체", iconUrl: "trinity.png" }] },
+    );
+
+    const { view } = await cycle.tick();
+    expect(view.armCards).toBe(false);
+    expect(view.cards).toEqual([]);
+    expect(view.build.map((item) => item.name)).toEqual(["삼위일체"]);
   });
 
   it("seats the card overlay before titles match", async () => {

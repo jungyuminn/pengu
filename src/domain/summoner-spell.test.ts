@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalSpellPair, orderSummonerSpells, topSpellPair } from "./summoner-spell";
+import { orderSummonerSpells, spellIdsFromSummoners, spellSlotIds } from "./summoner-spell";
 
 describe("orderSummonerSpells", () => {
   it("puts flash in the second slot", () => {

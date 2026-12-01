@@ -39,3 +39,23 @@ export function orderSummonerSpells<T extends Pick<NamedIcon, "id" | "name">>(sp
   next.splice(1, 0, flash);
   return next;
 }
+
+export function spellIdsFromSummoners(spells: ReadonlyArray<Pick<NamedIcon, "id">>): [number, number] | null {
+  const ids = spells.flatMap((spell) => (positiveSpellId(spell.id) ? [spell.id] : []));
+  if (ids.length < 2) return null;
+  return spellSlotIds([ids[0], ids[1]]);
+}
+
+export function spellSlotIds(pair: readonly [number, number]): [number, number] {
+  const ordered = orderSummonerSpells([
+    { id: pair[0], name: "", iconUrl: null },
+    { id: pair[1], name: "", iconUrl: null },
+  ]);
+  const left = ordered[0]?.id;
+  const right = ordered[1]?.id;
+  return positiveSpellId(left) && positiveSpellId(right) ? [left, right] : [pair[0], pair[1]];
+}
+
+function positiveSpellId(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}

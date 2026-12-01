@@ -116,6 +116,7 @@ if (!app.requestSingleInstanceLock()) {
     const settings = await services.settings.read();
     if (!settings.overlayEnabled) {
       await showOverlay(emptyOverlay(), false);
+      await services.overlayCycle.syncChampSelectSpells();
       return;
     }
     await services.overlayWindowMode.ensure();

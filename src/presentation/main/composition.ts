@@ -1,7 +1,9 @@
 import path from "path";
 import { OverlayCycle } from "../../application/overlay-cycle";
 import { EnsureOverlayWindowMode } from "../../application/ensure-overlay-window-mode";
+import { ApplyChampionSelectSpells } from "../../application/apply-champ-select-spells";
 import { ChampionOverlayBuilds } from "../../application/champion-overlay-builds";
+import { ChampionSpellPairs } from "../../application/champion-spell-pairs";
 import { LoadChampionDetail } from "../../application/load-champion-detail";
 import { PolishedChampionIconCache } from "../../application/polished-champion-icon-cache";
 import { SyncMayhemHistory } from "../../application/sync-mayhem-history";
@@ -15,6 +17,7 @@ import { DDragonGearNames } from "../../infrastructure/ddragon/gear-names";
 import { FileChampionDetailCache } from "../../infrastructure/cache/champion-detail-cache";
 import { FileMayhemHistoryStore } from "../../infrastructure/cache/mayhem-history-cache";
 import { FileStatsCache } from "../../infrastructure/cache/file-cache";
+import { LcuChampSelectSpells } from "../../infrastructure/lcu/champ-select-spells";
 import { LcuLeagueReader } from "../../infrastructure/lcu/client";
 import { LcuMayhemHistory } from "../../infrastructure/lcu/mayhem-history";
 import { LiveClientReader } from "../../infrastructure/live-client/client";
@@ -68,6 +71,7 @@ export function createComposition(userData: string, remoteStatsUrl?: string) {
       liveGame,
       new ChampionOverlayBuilds(loadChampionDetail),
       huntLog,
+      new ApplyChampionSelectSpells(new ChampionSpellPairs(loadChampionDetail), new LcuChampSelectSpells()),
     ),
     overlayWindowMode: new EnsureOverlayWindowMode(new CombinedLeagueWindowModeStore(), huntLog),
     liveGame,

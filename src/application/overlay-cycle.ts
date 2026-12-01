@@ -17,6 +17,7 @@ import { offerMissNotice } from "../domain/offer-miss";
 import { withOwnedOverlayItems } from "./overlay-build";
 import { resolveOverlay } from "./resolve-overlay";
 import type {
+  ChampSelectSpells,
   LeagueReader,
   LiveGame,
   LiveGameReader,
@@ -55,10 +56,21 @@ export class OverlayCycle {
     private readonly liveGame: LiveGameReader = { read: async () => null },
     private readonly builds: OverlayBuildSource = { itemsFor: async () => [] },
     private readonly logLine: (message: string) => void = () => undefined,
+    private readonly champSpells: ChampSelectSpells = { apply: async () => undefined, reset() {} },
   ) {}
 
   forgetBuilds(): void {
     this.champCache = null;
+  }
+
+  async syncChampSelectSpells(): Promise<void> {
+    const session = await this.league.readSession();
+    if (session?.phase !== "ChampSelect") {
+      this.champSpells.reset();
+      return;
+    }
+    const snapshot = await this.cache.read();
+    await this.champSpells.apply(championIdFrom(snapshot?.champions ?? [], session.championId));
   }
 
   async tick(): Promise<{ view: OverlayView; snapshot: StatsSnapshot | null; pinWindow: boolean }> {
@@ -71,24 +83,12 @@ export class OverlayCycle {
       overlayChampionFor(champions, championId) ?? overlayChampionByName(champions, live?.championName);
     if (session?.phase === "ChampSelect") {
       this.resetMatch();
-      if (!champion) {
-        this.say("챔피언 선택");
-        return { snapshot, pinWindow: false, view: hidden(snapshot) };
-      }
-      this.say(`챔피언 선택 · ${champion.name} ${champion.grade}`);
-      return {
-        snapshot,
-        pinWindow: true,
-        view: {
-          visible: true,
-          champion,
-          source: snapshot?.source ?? null,
-          cards: [],
-          build: [],
-        },
-      };
+      await this.champSpells.apply(championId);
+      this.say(champion ? `챔피언 선택 · ${champion.name}` : "챔피언 선택");
+      return { snapshot, pinWindow: false, view: hidden(snapshot) };
     }
 
+    this.champSpells.reset();
     const playing = PLAYING.has(session?.phase ?? "") || Boolean(live);
     if (!playing) {
       this.say(`대기 (${session?.phase ?? "없음"})`);
@@ -166,7 +166,8 @@ export class OverlayCycle {
     hunting: boolean,
   ): OverlayView {
     const view = this.hud(snapshot, build, cards);
-    if (!hunting) return view;
+    const offer = (cards?.cards.length ?? 0) > 0 || Boolean(cards?.armCards);
+    if (!hunting || !offer) return view;
     return {
       ...view,
       visible: true,
@@ -231,6 +232,7 @@ export class OverlayCycle {
       source: snapshot?.source ?? null,
       cards: resolved.cards,
       build: [],
+      armCards: offerCardsVisible(slots),
     };
 
     if (cardsOn) {
