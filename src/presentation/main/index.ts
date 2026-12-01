@@ -54,10 +54,7 @@ if (!app.requestSingleInstanceLock()) {
   const startedAt = Date.now();
   const splash = createSplashWindow();
   registerWindowChrome();
-  const services = createComposition(
-    app.getPath("userData"),
-    app.isPackaged ? DEFAULT_PUBLISHED_STATS_URL : undefined,
-  );
+  const services = createComposition(app.getPath("userData"), DEFAULT_PUBLISHED_STATS_URL);
   stopScreen = () => services.screen.stop();
   void services.screen.warm();
   void services.augmentIcons.fetch();

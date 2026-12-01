@@ -22,7 +22,7 @@ npm run collector -- hub
 
 여러 PC에서 수집할 때는 sqlite 파일을 옮기지 않습니다. 허브 PC의 `%LOCALAPPDATA%\PenguCollector\hub.json`에 토큰과 listen을 넣고 `hub`를 켭니다. 다른 수집 PC는 같은 파일에 url과 token만 넣고 `resume`하면, 새로 저장한 경기를 `POST /matches`로 보냅니다. 이미 있는 `(플랫폼, 경기번호)`는 건너뜁니다. 허브의 경기 올리기만 토큰이 필요하고, `stats.json`과 챔피언 상세는 토큰 없이 줍니다.
 
-배포용 펭구 설치본은 Cloudflare Pages `https://pengu-stats.pages.dev`의 `stats.json`과 `champions.json`을 받습니다. 이 PC에서 `npm start`로 켠 개발본은 로컬 sqlite에서 `publish`합니다. 배포 폴더를 만들려면 `publish --out published`를 쓰고, `npm run stats:deploy`로 올립니다. `settings.json`의 `statsUrl`이 있으면 그 주소를 Cloudflare보다 먼저 씁니다.
+펭구는 Cloudflare Pages `https://pengu-stats.pages.dev`의 `stats.json`과 `champions.json`을 받습니다. 개발본(`npm start`)과 설치본이 같습니다. 배포 폴더를 만들려면 `publish --out published`를 쓰고, `npm run stats:deploy`로 올립니다. `settings.json`의 `statsUrl`이 있으면 그 주소를 Cloudflare보다 먼저 씁니다.
 
 ```json
 {
@@ -47,7 +47,7 @@ npm run collector -- hub
 }
 ```
 
-`publish`는 챔피언 이름을 Data Dragon에서, 증강 이름·희귀도·아이콘을 Community Dragon `cherry-augments`에서 받고, 이번 패치에 수집된 챔피언·증강만 `%APPDATA%\Pengu` 캐시에 넣습니다. 스킬 순서는 `assets/skill-orders.json`에 박아 둔 값을 쓰고, 시작 아이템은 비웁니다. 증강 3조합은 세지 않습니다. 소환사 주문은 그 챔피언이 가장 많이 든 짝을, 코어 아이템은 종료 인벤에서 많이 든 아이템을 상세에 넣습니다. 코어는 신발·장신구를 빼고 사는 순서는 표시하지 않습니다. 나온 챔피언·증강은 `(이긴 판 + K × 표 평균 승률) ÷ (판수 + K)`로 줄을 세우고, `K = 0.25 ÷ (표 승률 분산 − 판수 오차)`입니다. 화면 등급은 그 보정 승률 순위에서 상위 6% S · 30% A · 72% B · 96% C · 나머지 D인 스티커이고, 목록 순서는 보정 승률입니다. 증강은 실버·골드·프리즘 표에서 따로 줄을 세웁니다. 챔피언 상세는 그 챔피언으로 수집된 증강을 전부 넣고, 이름·아이콘은 목록에서 가져옵니다. 화면에 보이는 승률·픽률은 든 사람 기준입니다. 보정에 넣는 판수는 챔피언은 등장 횟수, 증강은 그 증강이 나온 경기 수입니다. 개발본 Pengu를 켜거나 새로고침하면 같은 `publish`를 돌립니다. 설치본은 `published/` JSON을 받습니다. 승률은 경기를 저장할 때 집계 표에 더하고, `publish`는 그 표만 읽습니다. 예전 DB는 수집기를 다시 열 때 한 번 채웁니다.
+`publish`는 챔피언 이름을 Data Dragon에서, 증강 이름·희귀도·아이콘을 Community Dragon `cherry-augments`에서 받고, 이번 패치에 수집된 챔피언·증강만 `%APPDATA%\Pengu` 캐시에 넣습니다. 스킬 순서는 `assets/skill-orders.json`에 박아 둔 값을 쓰고, 시작 아이템은 비웁니다. 증강 3조합은 세지 않습니다. 소환사 주문은 그 챔피언이 가장 많이 든 짝을, 코어 아이템은 종료 인벤에서 많이 든 아이템을 상세에 넣습니다. 코어는 신발·장신구를 빼고 사는 순서는 표시하지 않습니다. 나온 챔피언·증강은 `(이긴 판 + K × 표 평균 승률) ÷ (판수 + K)`로 줄을 세우고, `K = 0.25 ÷ (표 승률 분산 − 판수 오차)`입니다. 화면 등급은 그 보정 승률 순위에서 상위 6% S · 30% A · 72% B · 96% C · 나머지 D인 스티커이고, 목록 순서는 보정 승률입니다. 증강은 실버·골드·프리즘 표에서 따로 줄을 세웁니다. 챔피언 상세는 그 챔피언으로 수집된 증강을 전부 넣고, 이름·아이콘은 목록에서 가져옵니다. 화면에 보이는 승률·픽률은 든 사람 기준입니다. 보정에 넣는 판수는 챔피언은 등장 횟수, 증강은 그 증강이 나온 경기 수입니다. Pengu를 켜거나 새로고침하면 Cloudflare JSON을 받습니다. 승률은 경기를 저장할 때 집계 표에 더하고, `publish`는 그 표만 읽습니다. 예전 DB는 수집기를 다시 열 때 한 번 채웁니다.
 
 `current`는 사용자가 명시적으로 실행할 때 현재 로그인한 계정의 최근 전체 전적을 최대 5페이지(페이지당 20건) 확인합니다. 그 목록에서 발견한 증바람 경기의 상세를 요청하고, 시작 계정의 참가를 확인한 완전한 KR 경기만 저장합니다. 다른 참가자는 이 모드의 전적 조회 대상에 추가되지 않습니다. 같은 계정으로 나중에 다시 실행하면 새 경기만 추가됩니다.
 
