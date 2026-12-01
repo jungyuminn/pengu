@@ -17,6 +17,8 @@ export interface AppSettings {
   overlayEnabled: boolean;
   overlayScale: number;
   theme: ThemeMode;
+  statsUrl?: string;
+  statsToken?: string;
 }
 
 export interface LeagueSession {

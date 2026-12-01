@@ -20,6 +20,8 @@ export class FileSettingsStore implements SettingsStore {
         overlayEnabled: parsed.overlayEnabled ?? DEFAULTS.overlayEnabled,
         overlayScale: typeof parsed.overlayScale === "number" ? parsed.overlayScale : DEFAULTS.overlayScale,
         theme: asThemeMode(parsed.theme),
+        statsUrl: typeof parsed.statsUrl === "string" ? parsed.statsUrl : undefined,
+        statsToken: typeof parsed.statsToken === "string" ? parsed.statsToken : undefined,
       };
     } catch {
       return { ...DEFAULTS };

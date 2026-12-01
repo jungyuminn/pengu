@@ -17,6 +17,7 @@ import { championTiers } from "../../application/champion-tiers";
 import { buildHomeFeed, hydrateHomeMatch } from "../../application/home-feed";
 import { matchStatsFit, type MatchFitPlayer } from "../../application/match-stats-fit";
 import { playingChampionId } from "../../application/playing-champion";
+import { DEFAULT_PUBLISHED_STATS_URL } from "../../application/published-stats-url";
 import { createComposition } from "./composition";
 import { emptyOverlay, type UiState } from "./app-state";
 import { registerWindowChrome } from "./window-chrome";
@@ -53,7 +54,10 @@ if (!app.requestSingleInstanceLock()) {
   const startedAt = Date.now();
   const splash = createSplashWindow();
   registerWindowChrome();
-  const services = createComposition(app.getPath("userData"));
+  const services = createComposition(
+    app.getPath("userData"),
+    app.isPackaged ? DEFAULT_PUBLISHED_STATS_URL : undefined,
+  );
   stopScreen = () => services.screen.stop();
   void services.screen.warm();
   void services.augmentIcons.fetch();

@@ -23,8 +23,9 @@ import { FileSettingsStore } from "../../infrastructure/settings/file-settings";
 import { CombinedLeagueWindowModeStore } from "../../infrastructure/league/window-mode-store";
 import { SpawnCollectorPublish } from "../../infrastructure/collection/spawn-collector-publish";
 import { createHuntLogger } from "./hunt-log";
+import { PreferRemoteStats } from "./prefer-remote-stats";
 
-export function createComposition(userData: string) {
+export function createComposition(userData: string, remoteStatsUrl?: string) {
   const championPortraits = new BundledChampionIcons();
   const fileCache = new FileStatsCache(path.join(userData, "stats.json"));
   const cache = new PolishedChampionIconCache(fileCache, championPortraits);
@@ -76,13 +77,23 @@ export function createComposition(userData: string) {
     itemIcons,
     spellIcons,
     loadChampionDetail,
-    publishLocal: new SpawnCollectorPublish(
-      path.join(__dirname, "../../collector/index.js"),
-      userData,
+    publishLocal: new PreferRemoteStats(
+      settings,
+      new SpawnCollectorPublish(
+        path.join(__dirname, "../../collector/index.js"),
+        userData,
+        () => {
+          fileCache.invalidate();
+          championDetails.forget();
+        },
+      ),
+      fileCache,
+      championDetails,
       () => {
         fileCache.invalidate();
         championDetails.forget();
       },
+      remoteStatsUrl,
     ),
   };
 }

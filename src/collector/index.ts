@@ -20,6 +20,7 @@ import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store
 import { HubMatchRelay } from "../infrastructure/collection/hub-client";
 import { loadHubConfig } from "../infrastructure/collection/hub-config";
 import { RelayCollectionStore } from "../application/relay-collection-store";
+import { copyPublishedStats, writeChampionBundle } from "../application/copy-published-stats";
 import { runHub } from "./hub-cli";
 import { runScopeCommand } from "./scope-cli";
 
@@ -41,7 +42,8 @@ const usage = `Pengu 통계 수집기
   hub                         다른 수집기가 경기를 올리는 허브
   alert-test                  알림 메일 시험 발송
   --db <파일>                 SQLite 경로 지정
-  --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)`;
+  --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)
+  --out <폴더>                publish 승률 JSON을 Cloudflare 배포 폴더에도 복사`;
 
 let mailFile = path.join(process.env.LOCALAPPDATA ?? homedir(), "PenguCollector", "alert.json");
 
@@ -51,6 +53,7 @@ async function main() {
       db: { type: "string" },
       help: { type: "boolean" },
       pengu: { type: "string" },
+      out: { type: "string" },
     },
   });
   const [command, ...args] = positionals;
@@ -117,11 +120,14 @@ async function main() {
         new RiotGameCatalog(),
         new BundledSkillOrders().orders(),
       ).execute(args[0]);
+      await writeChampionBundle(path.join(penguDir, "champions"), path.join(penguDir, "champions.json"));
+      if (values.out) await copyPublishedStats(penguDir, path.resolve(values.out));
       print({
         patch: snapshot.patch,
         source: snapshot.source,
         champions: snapshot.champions.length,
         augments: snapshot.augments.length,
+        ...(values.out ? { out: path.resolve(values.out) } : {}),
       });
       return;
     }

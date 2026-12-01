@@ -99,7 +99,7 @@ flowchart LR
 
 ## 시작하기
 
-승률·픽률·등급은 로컬 수집기 통계입니다. 수집기는 별도 명령으로 실행합니다. [독립 수집기 사용법](docs/collector.md)
+승률·픽률·등급은 수집 집계입니다. 설치본은 Cloudflare `published/` JSON을 받고, 이 PC에서 `npm start`로 켠 개발본은 로컬 수집기를 씁니다. [독립 수집기 사용법](docs/collector.md)
 
 Windows, Node.js 20 이상이 필요합니다.
 

@@ -9,6 +9,7 @@
     "start": "chcp 65001 >NUL & tsc && node scripts/copy-static.js && electron . --enable-logging",
     "test": "vitest run",
     "collector": "tsc && node dist/collector/index.js",
+    "stats:deploy": "npx wrangler pages deploy published --project-name pengu-stats --commit-dirty=true",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
