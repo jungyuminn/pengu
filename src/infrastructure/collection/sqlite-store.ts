@@ -60,7 +60,9 @@ export class SqliteCollectionStore implements CollectionStore {
     if (!sqlite) throw new Error("독립 수집기에는 node:sqlite를 지원하는 Node.js가 필요합니다 (검증 버전 24).");
     this.db = new sqlite.DatabaseSync(file);
     try {
-      this.db.exec("PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA secure_delete=ON");
+      this.db.exec(
+        "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-131072; PRAGMA temp_store=MEMORY",
+      );
       const hasInterval = this.hasColumn("lcu_limit", "interval_ms");
       const hasAccount = this.hasColumn("players", "account_ref");
       const hasKindIndex = this.hasIndex("pending_kind");
