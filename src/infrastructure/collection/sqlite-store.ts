@@ -85,11 +85,13 @@ export class SqliteCollectionStore implements CollectionStore {
         && hasClusters;
       if (ready) {
         this.adoptDefaultInterval();
+        this.releaseClaims();
         return;
       }
       if (options.migrate === false) {
         if (!hasRates) throw new Error("지원하지 않는 수집 DB입니다.");
         this.adoptDefaultInterval();
+        this.releaseClaims();
         return;
       }
       this.transaction(() => {
@@ -200,6 +202,7 @@ export class SqliteCollectionStore implements CollectionStore {
           }
         }
         this.adoptDefaultInterval();
+        this.releaseClaims();
       });
     } catch (error) {
       this.db.close();
@@ -221,6 +224,10 @@ export class SqliteCollectionStore implements CollectionStore {
     this.db.prepare(
       "UPDATE lcu_limit SET interval_ms=? WHERE id=1 AND interval_ms < ?",
     ).run(DEFAULT_SCOPE_INTERVAL_MS, FALLBACK_SCOPE_INTERVAL_MS);
+  }
+
+  private releaseClaims() {
+    this.db.exec("UPDATE jobs SET done=0 WHERE done=2");
   }
 
   private hasColumn(table: string, column: string) {
@@ -283,16 +290,24 @@ export class SqliteCollectionStore implements CollectionStore {
   }
 
   next(run: string): WorkItem | null {
-    const pick = (kind: WorkItem["kind"]) => this.db.prepare(`SELECT jobs.id,run.id AS run,kind,ref,page FROM jobs,run
-      WHERE run.id=? AND active=1 AND done=0 AND kind=?
-      ORDER BY jobs.id LIMIT 1`).get(run, kind) as unknown as WorkItem | undefined;
-    return pick("detail") ?? pick("history") ?? null;
+    return this.transaction(() => {
+      const pick = (kind: WorkItem["kind"]) => this.db.prepare(`SELECT jobs.id,run.id AS run,kind,ref,page FROM jobs,run
+        WHERE run.id=? AND active=1 AND done=0 AND kind=?
+        ORDER BY jobs.id LIMIT 1`).get(run, kind) as unknown as WorkItem | undefined;
+      const job = pick("detail") ?? pick("history") ?? null;
+      if (job) this.db.prepare("UPDATE jobs SET done=2 WHERE id=? AND done=0").run(job.id);
+      return job;
+    });
+  }
+
+  release(job: WorkItem): void {
+    this.db.prepare("UPDATE jobs SET done=0 WHERE id=? AND done=2").run(job.id);
   }
 
   complete(job: WorkItem, result: WorkResult) {
     this.transaction(() => {
       if (this.current()?.id !== job.run) return;
-      if (!this.db.prepare("UPDATE jobs SET done=1 WHERE id=? AND done=0").run(job.id).changes) return;
+      if (!this.db.prepare("UPDATE jobs SET done=1 WHERE id=? AND done!=1").run(job.id).changes) return;
       let counter: "duplicates" | "added" | "invalid" | "missing" | undefined;
       switch (result.type) {
         case "page": {
@@ -350,7 +365,8 @@ export class SqliteCollectionStore implements CollectionStore {
 
   finish(run: string) {
     this.transaction(() => {
-      if (this.current()?.id !== run || this.next(run)) return;
+      if (this.current()?.id !== run) return;
+      if (this.db.prepare("SELECT 1 FROM jobs WHERE done!=1 LIMIT 1").get()) return;
       this.db.exec(`DELETE FROM jobs; DELETE FROM chain_peers; UPDATE run SET active=0,seed='',state='completed',
         location=CASE WHEN source='chain' THEN '' ELSE location END WHERE active=1`);
     });
@@ -358,15 +374,15 @@ export class SqliteCollectionStore implements CollectionStore {
 
   progress() {
     const run = this.db.prepare("SELECT source,state,active,processed,added,duplicates,repeated_refs,missing,invalid FROM run").get();
-    const pendingKinds = this.db.prepare("SELECT kind, COUNT(*) AS n FROM jobs WHERE done=0 GROUP BY kind").all() as Array<{ kind: string; n: number }>;
-    const next = this.db.prepare(`SELECT kind FROM jobs WHERE done=0
+    const pendingKinds = this.db.prepare("SELECT kind, COUNT(*) AS n FROM jobs WHERE done!=1 GROUP BY kind").all() as Array<{ kind: string; n: number }>;
+    const next = this.db.prepare(`SELECT kind FROM jobs WHERE done!=1
       ORDER BY CASE kind WHEN 'detail' THEN 0 ELSE 1 END, id LIMIT 1`).get() as { kind?: string } | undefined;
     const current = next?.kind
       ? { kind: next.kind, remaining: Number(pendingKinds.find((row) => row.kind === next.kind)?.n ?? 0) }
       : null;
     return {
       run: run ?? null,
-      pending: this.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE done=0").get()?.n,
+      pending: this.db.prepare("SELECT COUNT(*) AS n FROM jobs WHERE done!=1").get()?.n,
       pendingKinds: Object.fromEntries(pendingKinds.map((row) => [row.kind, Number(row.n)])),
       current,
       patches: this.patches(),

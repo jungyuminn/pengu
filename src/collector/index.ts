@@ -3,7 +3,7 @@ import { homedir } from "os";
 import path from "path";
 import { parseArgs } from "util";
 import { collectorStopAlert } from "../application/collector-stop-alert";
-import { collectMatches } from "../application/collect-matches";
+import { COLLECT_CONCURRENCY, collectMatches } from "../application/collect-matches";
 import { mergeCollectedMatches } from "../application/merge-collected-matches";
 import { PublishLocalStats } from "../application/publish-local-stats";
 import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
@@ -165,7 +165,7 @@ async function main() {
       const jobs = hub?.url && !hub.listen
         ? new RelayCollectionStore(store, new HubMatchRelay(hub.url, hub.token, path.join(path.dirname(file), "hub-outbox.jsonl")))
         : store;
-      await collectMatches(source, jobs, run, () => interrupt.signal.aborted);
+      await collectMatches(source, jobs, run, () => interrupt.signal.aborted, COLLECT_CONCURRENCY);
       if (interrupt.signal.aborted) store.setState(run, "paused");
     } catch (error) {
       if (interrupt.signal.aborted && error instanceof Error && error.name === "AbortError") {

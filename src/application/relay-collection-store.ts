@@ -20,6 +20,10 @@ export class RelayCollectionStore implements CollectionStore {
     if (result.type === "match") this.relay.enqueue(result.sample);
   }
 
+  release(job: WorkItem): void {
+    this.inner.release?.(job);
+  }
+
   finish(run: string): void {
     this.inner.finish(run);
   }

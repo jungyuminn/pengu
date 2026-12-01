@@ -1,5 +1,7 @@
 import { InvalidSample, positiveId, samplePatch, type MatchSample } from "../domain/collection-match";
 
+export const COLLECT_CONCURRENCY = 2;
+
 export interface HistoryPage {
   gameIds: number[];
   nextPage: number | null;
@@ -28,35 +30,50 @@ export interface CollectionStore {
   next(run: string): WorkItem | null;
   complete(job: WorkItem, result: WorkResult): void;
   finish(run: string): void;
+  release?(job: WorkItem): void;
 }
 
 export async function collectMatches(
-  source: CollectionSource, store: CollectionStore, run: string, stopping = () => false,
+  source: CollectionSource,
+  store: CollectionStore,
+  run: string,
+  stopping = () => false,
+  concurrency = 1,
 ): Promise<void> {
-  while (!stopping()) {
-    const job = store.next(run);
-    if (!job) {
-      store.finish(run);
-      return;
-    }
-    let result: WorkResult;
-    try {
-      if (job.kind === "history") {
-        const page = await source.history(job.ref, job.page);
-        if (page && (!page.gameIds.every(positiveId) || (page.nextPage !== null &&
-          (!Number.isSafeInteger(page.nextPage) || page.nextPage <= job.page)))) {
-          throw new InvalidSample("history-page");
-        }
-        result = page ? { type: "page", page } : { type: "missing" };
-      } else {
-        const gameId = Number(job.ref);
-        const detail = await source.detail(gameId);
-        result = detail ? { type: "match", ...detail, patch: samplePatch(detail.sample, gameId) } : { type: "missing" };
+  const workers = Math.max(1, Math.min(concurrency, COLLECT_CONCURRENCY));
+  let stopError: unknown;
+  await Promise.allSettled(Array.from({ length: workers }, async () => {
+    while (!stopping() && !stopError) {
+      const job = store.next(run);
+      if (!job) return;
+      try {
+        store.complete(job, await runJob(source, job));
+      } catch (error) {
+        store.release?.(job);
+        stopError = error;
+        throw error;
       }
-    } catch (error) {
-      if (!(error instanceof InvalidSample)) throw error;
-      result = { type: "invalid", reason: error.message };
     }
-    store.complete(job, result);
+  }));
+  if (stopError) throw stopError;
+  if (!stopping()) store.finish(run);
+}
+
+async function runJob(source: CollectionSource, job: WorkItem): Promise<WorkResult> {
+  try {
+    if (job.kind === "history") {
+      const page = await source.history(job.ref, job.page);
+      if (page && (!page.gameIds.every(positiveId) || (page.nextPage !== null &&
+        (!Number.isSafeInteger(page.nextPage) || page.nextPage <= job.page)))) {
+        throw new InvalidSample("history-page");
+      }
+      return page ? { type: "page", page } : { type: "missing" };
+    }
+    const gameId = Number(job.ref);
+    const detail = await source.detail(gameId);
+    return detail ? { type: "match", ...detail, patch: samplePatch(detail.sample, gameId) } : { type: "missing" };
+  } catch (error) {
+    if (error instanceof InvalidSample) return { type: "invalid", reason: error.message };
+    throw error;
   }
 }
