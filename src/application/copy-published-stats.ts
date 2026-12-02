@@ -1,7 +1,8 @@
 import { cp, mkdir, readdir, readFile, writeFile } from "fs/promises";
 import path from "path";
 
-const CACHE_HEADERS = "/*\n  Cache-Control: public, max-age=300\n";
+const CACHE_HEADERS =
+  "/*\n  Cache-Control: public, max-age=300\n  Access-Control-Allow-Origin: *\n";
 
 export async function writeChampionBundle(championsDir: string, outFile: string): Promise<void> {
   const names = await readdir(championsDir);

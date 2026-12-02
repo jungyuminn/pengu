@@ -22,5 +22,8 @@ describe("copyPublishedStats", () => {
     expect(JSON.parse(await readFile(path.join(to, "published", "champions.json"), "utf8"))["1"]).toEqual({
       detail: { id: 1 },
     });
+    expect(await readFile(path.join(to, "published", "_headers"), "utf8")).toContain(
+      "Access-Control-Allow-Origin: *",
+    );
   });
 });
