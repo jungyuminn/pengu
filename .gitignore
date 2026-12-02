@@ -10,4 +10,5 @@ secrets/collector-alert.json
 .cursor/
 .wrangler/
 published/
+site/dist/
 *.sqlite

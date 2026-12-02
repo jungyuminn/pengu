@@ -1,6 +1,6 @@
 {
   "name": "pengu",
-  "productName": "Pengu",
+  "productName": "PenguGG",
   "version": "0.1.0",
   "description": "ARAM Mayhem augment grade overlay",
   "main": "dist/presentation/main/index.js",
@@ -10,6 +10,8 @@
     "test": "vitest run",
     "collector": "tsc && node dist/collector/index.js",
     "stats:deploy": "npx wrangler pages deploy published --project-name pengu-stats --commit-dirty=true",
+    "site:build": "node scripts/build-site.js",
+    "site:deploy": "npm run site:build && npx wrangler pages deploy site/dist --project-name pengu-site --commit-dirty=true",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
