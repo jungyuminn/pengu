@@ -32,8 +32,8 @@ import {
   watchAppQuit,
 } from "./app-tray";
 
-app.setName("Pengu");
-app.setAppUserModelId("Pengu");
+app.setName("PenguGG");
+app.setAppUserModelId("PenguGG");
 app.commandLine.appendSwitch("enable-transparent-visuals");
 app.commandLine.appendSwitch("enable-logging");
 

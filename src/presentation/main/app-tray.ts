@@ -20,7 +20,7 @@ export function bindSettingsHideOnClose(window: BrowserWindow): void {
 export function createAppTray(window: BrowserWindow): void {
   tray?.destroy();
   tray = new Tray(appIcon());
-  tray.setToolTip("Pengu");
+  tray.setToolTip("PenguGG");
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "열기", click: () => showSettingsWindow(window) },
