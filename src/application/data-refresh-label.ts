@@ -1,9 +1,7 @@
 import { patchNotesLabel } from "../domain/patch-notes";
+import { sampleCountLabel } from "../domain/sample-count";
 
-export function sampleCountLabel(games: number | null | undefined): string {
-  if (games == null || !Number.isFinite(games) || games < 0) return "";
-  return `${Math.trunc(games).toLocaleString("ko-KR")}판`;
-}
+export { sampleCountLabel };
 
 export function dataRefreshLabel(syncedAt: string, patch = "", games?: number | null): string {
   const at = new Date(syncedAt);
