@@ -38,7 +38,14 @@ describe("homeMetaAugments", () => {
   });
 });
 
-function champ(id: number, name: string, grade: ChampionStat["grade"], pickRate: number, winRate: number): ChampionStat {
+function champ(
+  id: number,
+  name: string,
+  grade: ChampionStat["grade"],
+  pickRate: number,
+  winRate: number,
+  score?: number,
+): ChampionStat {
   return {
     id,
     key: name,
@@ -48,6 +55,7 @@ function champ(id: number, name: string, grade: ChampionStat["grade"], pickRate:
     grade,
     pickRate,
     winRate,
+    score,
   };
 }
 

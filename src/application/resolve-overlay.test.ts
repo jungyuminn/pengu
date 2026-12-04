@@ -93,54 +93,43 @@ describe("resolveOverlay", () => {
       },
     ]);
     expect(view.cards[0]?.augment?.grade).toBe("C");
-    expect(view.cards[0]?.catalogRank).toBe(2);
-    expect(view.cards[0]?.catalogTotal).toBe(2);
+    expect(view.cards[0]?.catalogRank).toBe(1);
+    expect(view.cards[0]?.catalogTotal).toBe(1);
     expect(view.cards[0]?.advice).toBe("이 챔피언에겐 잘 맞지 않아요");
   });
 
-  it("uses the full catalog size as the rank total", () => {
-    const view = resolveOverlay(
+  it("ranks the playing champion's list inside the same rarity", () => {
+    const view = resolveOverlay(snapshot, { name: "야스오", grade: "A" }, ["벌이다!!!"], [
       {
-        ...snapshot,
-        augments: [
-          ...snapshot.augments,
-          {
-            id: "engine",
-            numericId: null,
-            names: { ko: "탱크 엔진", en: "The Tank Engine" },
-            rarity: "gold",
-            grade: "B",
-            pickRate: 10,
-            winRate: 50,
-            sample: null,
-          },
-        ],
+        id: null,
+        name: "유레카",
+        grade: "S",
+        rarity: "prismatic",
+        pickRate: 20,
+        winRate: 55,
+        iconUrl: null,
       },
-      { name: "야스오", grade: "A" },
-      ["벌이다!!!"],
-      [
-        {
-          id: null,
-          name: "유레카",
-          grade: "S",
-          rarity: "prismatic",
-          pickRate: 20,
-          winRate: 55,
-          iconUrl: null,
-        },
-        {
-          id: null,
-          name: "벌이다!!!",
-          grade: "C",
-          rarity: "gold",
-          pickRate: 12,
-          winRate: 44,
-          iconUrl: null,
-        },
-      ],
-    );
+      {
+        id: null,
+        name: "탱크 엔진",
+        grade: "B",
+        rarity: "gold",
+        pickRate: 10,
+        winRate: 50,
+        iconUrl: null,
+      },
+      {
+        id: null,
+        name: "벌이다!!!",
+        grade: "C",
+        rarity: "gold",
+        pickRate: 12,
+        winRate: 44,
+        iconUrl: null,
+      },
+    ]);
     expect(view.cards[0]?.catalogRank).toBe(2);
-    expect(view.cards[0]?.catalogTotal).toBe(3);
+    expect(view.cards[0]?.catalogTotal).toBe(2);
   });
 
   it("hides the overlay when almost nothing was read", () => {
