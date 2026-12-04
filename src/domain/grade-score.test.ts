@@ -1,49 +1,36 @@
 import { describe, expect, it } from "vitest";
 import {
   gradesFromRawScores,
-  MAX_SHRINKAGE_K,
   rankIdsByRawScore,
   rawScore,
+  scoredGrades,
   scoredGradesByGroups,
-  shrinkageK,
 } from "./grade-score";
 
-describe("shrinkageK", () => {
-  it("is zero without at least two samples", () => {
-    expect(shrinkageK([], [])).toBe(0);
-    expect(shrinkageK([10], [20])).toBe(0);
-  });
-
-  it("caps when observed spread is just sampling noise", () => {
-    expect(shrinkageK([5000, 5000], [10000, 10000])).toBe(MAX_SHRINKAGE_K);
-  });
-
-  it("is 0.25 divided by leftover win-rate variance", () => {
-    expect(shrinkageK([450_000, 550_000], [1_000_000, 1_000_000])).toBeCloseTo(50);
-  });
-});
-
 describe("rawScore", () => {
-  it("is the adjusted win rate as a percent", () => {
-    expect(rawScore(55, 100, 0.5, 0)).toBeCloseTo(55);
-    expect(rawScore(7, 10, 0.5, 0)).toBeCloseTo(70);
+  it("is extra wins above the table mean", () => {
+    expect(rawScore(55, 100, 0.5)).toBeCloseTo(5);
+    expect(rawScore(7, 10, 0.5)).toBeCloseTo(2);
   });
 });
 
 describe("rankIdsByRawScore", () => {
-  it("keeps a short 70% ahead of a long 55% when the table already has real spread", () => {
-    const ids = [1, 2, 3];
+  it("ranks a common 58% ahead of a rare 61%", () => {
+    const ids = [1, 2];
     const wins = new Map([
-      [1, 7],
-      [2, 55],
-      [3, 40],
+      [1, 793],
+      [2, 8760],
     ]);
     const games = new Map([
-      [1, 10],
-      [2, 100],
-      [3, 100],
+      [1, 1300],
+      [2, 15_000],
     ]);
-    expect(rankIdsByRawScore(ids, wins, games)[0]).toBe(1);
+    for (let id = 10; id < 40; id++) {
+      ids.push(id);
+      wins.set(id, 1000);
+      games.set(id, 2000);
+    }
+    expect(rankIdsByRawScore(ids, wins, games)[0]).toBe(2);
   });
 
   it("ranks a long 55% ahead of a 40-game 70% when the table is mostly average", () => {
@@ -76,6 +63,25 @@ describe("rankIdsByRawScore", () => {
       [3, 80],
     ]);
     expect(rankIdsByRawScore(ids, wins, holders, matches)[0]).toBe(2);
+  });
+
+  it("keeps a high-sample 45% below a low-sample 45%", () => {
+    const ids = [1, 2];
+    const wins = new Map([
+      [1, 4500],
+      [2, 72_000],
+    ]);
+    const games = new Map([
+      [1, 10_000],
+      [2, 160_000],
+    ]);
+    for (let id = 10; id < 40; id++) {
+      ids.push(id);
+      wins.set(id, 32_500);
+      games.set(id, 65_000);
+    }
+    const scores = scoredGrades(ids, wins, games).scores;
+    expect(scores.get(2)!).toBeLessThan(scores.get(1)!);
   });
 });
 
@@ -122,3 +128,5 @@ describe("scoredGradesByGroups", () => {
     );
     expect(grades.get(1)).toBe("S");
     expect(grades.get(3)).toBe("S");
+  });
+});

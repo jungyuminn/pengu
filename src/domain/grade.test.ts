@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gradeAdvice, gradeFromTopShare, tierNumber } from "./grade";
+import { gradeAdvice, gradeFromScoreSigma, tierNumber } from "./grade";
 
 describe("tierNumber", () => {
   it("maps S-D to 1-5", () => {

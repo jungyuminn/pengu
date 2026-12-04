@@ -31,3 +31,11 @@ export function gradeFromTopShare(share: number): Grade {
   if (share < GRADE_TOP_C) return "C";
   return "D";
 }
+
+export function gradeFromScoreSigma(z: number): Grade {
+  if (z >= 1.5) return "S";
+  if (z >= 0.5) return "A";
+  if (z >= -0.5) return "B";
+  if (z >= -1.5) return "C";
+  return "D";
+}

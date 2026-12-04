@@ -1,34 +1,8 @@
 import { gradeFromTopShare, type Grade } from "./grade";
 
-const BINOMIAL_VAR = 0.25;
-export const MAX_SHRINKAGE_K = 1_000_000;
-
-export function shrinkageK(wins: number[], games: number[]): number {
-  const rates: number[] = [];
-  let sampling = 0;
-  for (let i = 0; i < wins.length; i++) {
-    const n = games[i] ?? 0;
-    if (!(n > 0)) continue;
-    const p = (wins[i] ?? 0) / n;
-    rates.push(p);
-    sampling += (p * (1 - p)) / n;
-  }
-  if (rates.length < 2) return 0;
-  const mean = rates.reduce((sum, rate) => sum + rate, 0) / rates.length;
-  const sampleVar = rates.reduce((sum, rate) => sum + (rate - mean) ** 2, 0) / (rates.length - 1);
-  const tau2 = sampleVar - sampling / rates.length;
-  if (!(tau2 > 0)) return MAX_SHRINKAGE_K;
-  return Math.min(MAX_SHRINKAGE_K, BINOMIAL_VAR / tau2);
-}
-
-export function adjustedWinRate(wins: number, games: number, tableMean: number, k: number): number {
-  if (!(games > 0)) return tableMean;
-  return (wins + k * tableMean) / (games + k);
-}
-
-export function rawScore(wins: number, games: number, tableMean: number, k: number): number {
+export function rawScore(wins: number, games: number, tableMean: number): number {
   if (!(games > 0)) return 0;
-  return adjustedWinRate(wins, games, tableMean, k) * 100;
+  return wins - tableMean * games;
 }
 
 export function clusterTrials(trials: number, clusters: number | undefined): number {
@@ -48,14 +22,10 @@ export function rawScoresForTable(
   if (!rows.length) return scores;
   const rateOf = (id: number) => (wins.get(id) ?? 0) / trials.get(id)!;
   const nOf = (id: number) => clusterTrials(trials.get(id)!, clusters?.get(id));
-  const k = shrinkageK(
-    rows.map((id) => rateOf(id) * nOf(id)),
-    rows.map((id) => nOf(id)),
-  );
   const mean = rows.reduce((sum, id) => sum + rateOf(id), 0) / rows.length;
   for (const id of rows) {
     const n = nOf(id);
-    scores.set(id, rawScore(rateOf(id) * n, n, mean, k));
+    scores.set(id, rawScore(rateOf(id) * n, n, mean));
   }
   return scores;
 }
