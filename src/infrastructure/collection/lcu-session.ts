@@ -3,6 +3,7 @@ import { FALLBACK_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { readLockfile } from "../lcu/lockfile";
 import { summonerName, type LcuSummoner } from "../lcu/match-mapper";
 import { LcuHttpError, lcuRequest } from "../lcu/request";
+import { recordMs, timedAsync } from "./collect-timings";
 
 const RETRY_WAIT_MS = 5_000;
 const RETRY_WAIT_MAX_MS = 60_000;
@@ -23,6 +24,7 @@ export async function connectCollectionLcu(budget: RequestBudget, checkScope?: (
       signal?.throwIfAborted();
       const delay = budget.reserveRequest();
       if (delay > 0) {
+        recordMs("lcu-wait", delay);
         await wait(delay, undefined, { signal });
         continue;
       }
@@ -31,8 +33,9 @@ export async function connectCollectionLcu(budget: RequestBudget, checkScope?: (
         lock = await readLockfile();
         continue;
       }
+      const live = lock;
       try {
-        const result = await lcuRequest<unknown>(lock, path, { timeoutMs: 15_000 });
+        const result = await timedAsync(lcuBucket(path), () => lcuRequest<unknown>(live, path, { timeoutMs: 15_000 }));
         await checkScope?.();
         return result;
       } catch (error) {
@@ -54,6 +57,12 @@ export async function connectCollectionLcu(budget: RequestBudget, checkScope?: (
   const me = summonerName((await read("/lol-summoner/v1/current-summoner") ?? {}) as LcuSummoner);
   if (!me) throw new Error("현재 계정을 확인할 수 없습니다.");
   return { puuid: me.puuid, read };
+}
+
+function lcuBucket(path: string): string {
+  if (path.includes("/games/")) return "lcu-detail";
+  if (path.includes("/matches")) return "lcu-history";
+  return "lcu-other";
 }
 
 function isTransientLcu(error: unknown): boolean {
