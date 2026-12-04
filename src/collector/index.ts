@@ -6,6 +6,8 @@ import { collectorStopAlert } from "../application/collector-stop-alert";
 import { COLLECT_CONCURRENCY, collectMatches } from "../application/collect-matches";
 import { mergeCollectedMatches } from "../application/merge-collected-matches";
 import { PublishLocalStats } from "../application/publish-local-stats";
+import { repeatAfter } from "../application/repeat-after";
+import { STATS_PUBLISH_INTERVAL_MS } from "../domain/stats-publish-interval";
 import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
 import { FileStatsCache } from "../infrastructure/cache/file-cache";
 import { RiotGameCatalog } from "../infrastructure/game-catalog";
@@ -16,11 +18,13 @@ import { LcuChainSource } from "../infrastructure/collection/lcu-chain";
 import { LcuHttpError } from "../infrastructure/lcu/request";
 import { loadCollectorMail, notifyCollectorStop } from "../infrastructure/collection/notify-stop";
 import { sendCollectorMail } from "../infrastructure/collection/smtp-alert";
+import { writeTimings } from "../infrastructure/collection/collect-timings";
 import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 import { HubMatchRelay } from "../infrastructure/collection/hub-client";
 import { loadHubConfig } from "../infrastructure/collection/hub-config";
 import { RelayCollectionStore } from "../application/relay-collection-store";
 import { copyPublishedStats, writeChampionBundle } from "../application/copy-published-stats";
+import { UploadPublishedStats } from "../infrastructure/collection/upload-published-stats";
 import { runHub } from "./hub-cli";
 import { runScopeCommand } from "./scope-cli";
 
@@ -165,6 +169,24 @@ async function main() {
       const jobs = hub?.url && !hub.listen
         ? new RelayCollectionStore(store, new HubMatchRelay(hub.url, hub.token, path.join(path.dirname(file), "hub-outbox.jsonl")))
         : store;
+      const upload = new UploadPublishedStats(
+        path.resolve(__dirname, "..", ".."),
+        path.join(__dirname, "index.js"),
+        { db: file, pengu: values.pengu },
+      );
+      const timingsFile = path.join(path.dirname(file), "timings.json");
+      repeatAfter(15_000, async () => { writeTimings(timingsFile); }, interrupt.signal);
+      repeatAfter(
+        STATS_PUBLISH_INTERVAL_MS,
+        async () => {
+          await upload.execute();
+          console.log("통계를 Cloudflare에 올렸습니다.");
+        },
+        interrupt.signal,
+        (error) => {
+          console.error(error instanceof Error ? `통계 올리기에 실패했습니다. ${error.message}` : "통계 올리기에 실패했습니다.");
+        },
+      );
       await collectMatches(source, jobs, run, () => interrupt.signal.aborted, COLLECT_CONCURRENCY);
       if (interrupt.signal.aborted) store.setState(run, "paused");
     } catch (error) {
