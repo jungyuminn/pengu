@@ -21,6 +21,28 @@ export function gamesAmount(games: number | null | undefined): string {
   return (Math.trunc(games) * SAMPLE_COUNT_DISPLAY_SCALE).toLocaleString("ko-KR");
 }
 
+export function sampleCountLabel(games: number | null | undefined): string {
+  const amount = gamesAmount(games);
+  return amount ? `${amount}건` : "";
+}
+
+export function appearancesLabel(n: number | null | undefined): string {
+  if (n == null || !Number.isFinite(n) || n < 0) return "";
+  return Math.trunc(n).toLocaleString("ko-KR");
+}
+
+export function inferredSample(
+  sample: number | null | undefined,
+  pickRate: number | null | undefined,
+  games: number | null | undefined,
+): number | null {
+  if (typeof sample === "number" && Number.isFinite(sample) && sample >= 0) return Math.trunc(sample);
+  if (pickRate == null || games == null || games <= 0 || !Number.isFinite(pickRate) || !Number.isFinite(games)) {
+    return null;
+  }
+  return Math.round((pickRate / 100) * games);
+}
+
 export function syncedLabel(syncedAt: string): string {
   const at = new Date(syncedAt);
   if (Number.isNaN(at.getTime())) return "";
@@ -29,9 +51,12 @@ export function syncedLabel(syncedAt: string): string {
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
   }).formatToParts(at);
   const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("year")}.${pick("month")}.${pick("day")} 갱신`;
+  return `${pick("year")}.${pick("month")}.${pick("day")} ${pick("hour")}:${pick("minute")} 기준`;
 }
 
 export function statsHeadline(patch: string, games: number | null | undefined): {
@@ -63,6 +88,11 @@ export function escapeHtml(value: string): string {
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+}
+
+export function tipAttr(text: string | null | undefined): string {
+  if (!text) return "";
+  return ` data-tip="${escapeHtml(text).replaceAll("\n", "&#10;")}"`;
 }
 
 export function normalizeSearch(value: string): string {

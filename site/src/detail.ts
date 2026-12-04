@@ -1,4 +1,6 @@
-import { escapeHtml, pct } from "./format.js";
+import { augmentNumericId, lookupText } from "./augment-texts.js";
+import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttr } from "./format.js";
+import { emptyItemCatalog, itemLabel, itemTip, type ItemCatalog } from "./items.js";
 import {
   championIconUrl,
   itemIconUrl,
@@ -10,6 +12,13 @@ import {
   type SiteNamedIcon,
 } from "./stats.js";
 import { gradeMark } from "./view.js";
+
+export interface DetailTips {
+  items?: ItemCatalog;
+  augments?: Map<number, string>;
+  sample?: number | null;
+  games?: number | null;
+}
 
 const COLUMNS = [
   ["silver", "실버"],
@@ -23,58 +32,88 @@ function img(url: string | null, name: string, size: number): string {
 }
 
 function itemSrc(item: SiteNamedIcon, patch: string): string | null {
-  return remoteIcon(item.iconUrl) ?? (item.id ? itemIconUrl(item.id, patch) : null);
+  return remoteIcon(item.iconUrl, patch) ?? (item.id ? itemIconUrl(item.id, patch) : null);
 }
 
 function spellSrc(item: SiteNamedIcon, patch: string): string | null {
-  return remoteIcon(item.iconUrl) ?? (item.id ? spellIconUrl(item.id, patch) : null);
+  return remoteIcon(item.iconUrl, patch) ?? (item.id ? spellIconUrl(item.id, patch) : null);
 }
 
-function skillOrder(detail: SiteDetail): string {
+function skillOrder(detail: SiteDetail, patch: string): string {
   const keys = detail.skillOrder.split(/\s*>\s*/).map((key) => key.trim()).filter(Boolean);
   if (!keys.length) return "";
   const byKey = new Map(detail.skills.map((skill) => [String(skill.key ?? "").toUpperCase(), skill]));
   const arrow = `<span class="skill-arrow" aria-hidden="true"></span>`;
   return `<span class="hero-skill">${keys.map((key) => {
     const skill = byKey.get(key.toUpperCase());
-    const src = remoteIcon(skill?.iconUrl) ?? (detail.key ? skillIconUrl(detail.key, key) : null);
+    const src = remoteIcon(skill?.iconUrl, patch) ?? (detail.key ? skillIconUrl(detail.key, key, patch) : null);
     return `<span class="skill-icon">${img(src, skill?.name || key, 28)}<span class="skill-key">${escapeHtml(key)}</span></span>`;
   }).join(arrow)}</span>`;
 }
 
-function coreItems(detail: SiteDetail, patch: string): string {
-  if (!detail.coreItems.length) return "";
-  const cards = detail.coreItems.map((item) => {
-    const src = itemSrc(item, patch);
-    const name = escapeHtml(item.name || (item.id != null ? String(item.id) : ""));
-    return `<div class="icon-card">${img(src, item.name, 36)}<span>${name || "-"}</span></div>`;
+function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): string {
+  const builds = (detail.itemBuilds ?? []).filter((row) => row.items.length);
+  const rows = builds.length
+    ? builds
+    : detail.coreItems.length
+      ? [{ id: detail.coreItems[0]?.id ?? 0, items: detail.coreItems, sample: 0 }]
+      : [];
+  if (!rows.length) return "";
+  const many = rows.length > 1;
+  const arrow = `<span class="item-arrow" aria-hidden="true"><span class="skill-arrow"></span></span>`;
+  return rows.map((build) => {
+    const cards = build.items.map((item) => {
+      const src = itemSrc(item, patch);
+      const name = escapeHtml(itemLabel(item, items.names));
+      return `<div class="icon-card"${tipAttr(itemTip(item, items))}>${img(src, name, 36)}<span>${name || "-"}</span></div>`;
+    }).join(arrow);
+    const title = many
+      ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || "코어 아이템"
+      : "코어 아이템";
+    return `<section class="section"><h3>${escapeHtml(title)}</h3><div class="icons sequenced">${cards}</div></section>`;
   }).join("");
-  return `<section class="section"><h3>코어 아이템</h3><div class="icons">${cards}</div></section>`;
 }
 
-function augmentRow(row: SiteChampionAugment): string {
-  return `<div class="aug-row">
-    ${img(remoteIcon(row.iconUrl), row.name, 32)}
+function augmentRow(row: SiteChampionAugment, texts: Map<number, string>, patch: string): string {
+  const description = lookupText(augmentNumericId(row), row.description, texts);
+  return `<div class="aug-row"${tipAttr(description)}>
+    ${img(remoteIcon(row.iconUrl, patch), row.name, 32)}
     <span class="name">${escapeHtml(row.name)}</span>
     <span class="rates"><span>승률 ${pct(row.winRate)}</span><span>픽률 ${pct(row.pickRate, 2)}</span></span>
     ${gradeMark(row.grade)}
   </div>`;
 }
 
-function augmentSections(detail: SiteDetail): string {
+function augmentSections(detail: SiteDetail, texts: Map<number, string>, patch: string): string {
   if (!detail.augments.length) return "";
   return `<section class="section"><div class="rarity-grid">${COLUMNS.map(([rarity, title]) => {
     const rows = detail.augments.filter((row) => row.rarity === rarity).slice(0, 10);
-    const body = rows.length ? rows.map(augmentRow).join("") : `<p class="empty">-</p>`;
+    const body = rows.length ? rows.map((row) => augmentRow(row, texts, patch)).join("") : `<p class="empty">-</p>`;
     return `<div class="rarity-col ${rarity}"><h3>${title}</h3><div class="aug-list">${body}</div></div>`;
   }).join("")}</div></section>`;
 }
 
-export function championDetail(detail: SiteDetail, patch: string, rank: number | null): string {
+function pickSample(detail: SiteDetail, tips: DetailTips): string {
+  return appearancesLabel(inferredSample(tips.sample ?? detail.sample, detail.pickRate, tips.games)) || "-";
+}
+
+export function emptyDetail(): string {
+  return `<div class="detail-idle">
+    <img class="detail-idle-mark" src="./select_image.gif" alt="" />
+  </div>`;
+}
+
+export function championDetail(
+  detail: SiteDetail,
+  patch: string,
+  rank: number | null,
+  tips: DetailTips = {},
+  enter = true,
+): string {
   const spells = detail.summoners
     .map((item) => img(spellSrc(item, patch), item.name || String(item.id ?? ""), 28))
     .join("");
-  return `<article class="detail-card">
+  return `<article class="detail-card${enter ? " detail-enter" : ""}">
     <header class="hero">
       <span class="hero-portrait">
         ${img(championIconUrl(detail, patch), detail.name, 64)}
@@ -82,15 +121,16 @@ export function championDetail(detail: SiteDetail, patch: string, rank: number |
       </span>
       <div>
         <h2>${escapeHtml(detail.name)}</h2>
-        <div class="hero-meta">${skillOrder(detail)}${spells ? `<span class="hero-spells">${spells}</span>` : ""}</div>
+        <div class="hero-meta">${skillOrder(detail, patch)}${spells ? `<span class="hero-spells">${spells}</span>` : ""}</div>
       </div>
     </header>
     <dl class="stats">
       <div class="stat"><dt>순위</dt><dd>${rank == null ? "-" : `${rank}위`}</dd></div>
       <div class="stat"><dt>승률</dt><dd>${pct(detail.winRate)}</dd></div>
       <div class="stat"><dt>픽률</dt><dd>${pct(detail.pickRate, 2)}</dd></div>
+      <div class="stat"><dt>표본</dt><dd>${pickSample(detail, tips)}</dd></div>
     </dl>
-    ${augmentSections(detail)}
-    ${coreItems(detail, patch)}
+    ${augmentSections(detail, tips.augments ?? new Map(), patch)}
+    ${coreItems(detail, patch, tips.items ?? emptyItemCatalog())}
   </article>`;
 }

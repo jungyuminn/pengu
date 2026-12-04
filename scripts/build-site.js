@@ -14,7 +14,31 @@ const tsc = spawnSync("npx", ["tsc", "-p", "site/tsconfig.json"], {
 });
 if (tsc.status) process.exit(tsc.status);
 
-for (const name of ["index.html", "chrome.css", "styles.css", "board.css", "theme-boot.js", "_headers"]) {
+for (const name of [
+  "index.html",
+  "chrome.css",
+  "styles.css",
+  "board.css",
+  "overlay-demo.css",
+  "overlay-demo-motion.css",
+  "theme-boot.js",
+  "_headers",
+]) {
   fs.copyFileSync(path.join(root, "site", name), path.join(dist, name));
 }
 fs.copyFileSync(path.join(root, "assets", "icons", "pengu_icon.png"), path.join(dist, "pengu.png"));
+fs.copyFileSync(path.join(root, "assets", "images", "select_image.gif"), path.join(dist, "select_image.gif"));
+fs.copyFileSync(path.join(root, "assets", "images", "brand-logo.png"), path.join(dist, "brand-logo.png"));
+fs.copyFileSync(path.join(root, "assets", "images", "brand_logo.gif"), path.join(dist, "brand-logo.gif"));
+
+const descriptions = path.join(root, "assets", "augments", "descriptions.json");
+if (!fs.existsSync(descriptions)) {
+  const bundled = spawnSync("node", ["scripts/bundle-augment-descriptions.js"], {
+    stdio: "inherit",
+    cwd: root,
+  });
+  if (bundled.status) process.exit(bundled.status);
+}
+if (fs.existsSync(descriptions)) {
+  fs.copyFileSync(descriptions, path.join(dist, "augment-descriptions.json"));
+}

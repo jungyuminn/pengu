@@ -16,11 +16,13 @@ export interface SiteChampion {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  sample?: number | null;
   score?: number | null;
 }
 
 export interface SiteAugment {
   id: string;
+  numericId?: number | null;
   names: { ko: string; en: string };
   rarity: Rarity;
   grade: Grade;
@@ -40,6 +42,7 @@ export interface SiteNamedIcon {
 }
 
 export interface SiteChampionAugment {
+  id?: number | null;
   name: string;
   grade: Grade;
   rarity: string;
@@ -50,6 +53,12 @@ export interface SiteChampionAugment {
   description?: string | null;
 }
 
+export interface SiteItemBuild {
+  id: number;
+  items: SiteNamedIcon[];
+  sample: number;
+}
+
 export interface SiteDetail {
   id: number;
   name: string;
@@ -57,9 +66,11 @@ export interface SiteDetail {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  sample?: number | null;
   score?: number | null;
   augments: SiteChampionAugment[];
   coreItems: SiteNamedIcon[];
+  itemBuilds?: SiteItemBuild[];
   summoners: SiteNamedIcon[];
   skillOrder: string;
   skills: SiteNamedIcon[];
@@ -128,6 +139,15 @@ export function ddragonCdn(patch: string): string {
   return `https://ddragon.leagueoflegends.com/cdn/${version}`;
 }
 
+export function pinCdragonUrl(url: string, patch: string): string {
+  const match = /^(\d+\.\d+)/.exec(patch.trim());
+  if (!match) return url;
+  const minor = match[1];
+  return url
+    .replace(/cdn\.communitydragon\.org\/latest\b/gi, `cdn.communitydragon.org/${minor}.1`)
+    .replace(/raw\.communitydragon\.org\/latest\b/gi, `raw.communitydragon.org/${minor}`);
+}
+
 export function championIconUrl(
   champion: { id: number; key?: string; iconUrl?: string | null },
   patch = "",
@@ -150,12 +170,15 @@ export function spellIconUrl(id: number, patch: string): string | null {
   return file ? `${ddragonCdn(patch)}/img/spell/${file}.png` : null;
 }
 
-export function skillIconUrl(championKey: string, key: string): string {
-  return `https://cdn.communitydragon.org/latest/champion/${encodeURIComponent(championKey)}/ability-icon/${key.toLowerCase()}`;
+export function skillIconUrl(championKey: string, key: string, patch = ""): string {
+  const match = /^(\d+\.\d+)/.exec(patch.trim());
+  const version = match ? `${match[1]}.1` : "latest";
+  return `https://cdn.communitydragon.org/${version}/champion/${encodeURIComponent(championKey)}/ability-icon/${key.toLowerCase()}`;
 }
 
-export function remoteIcon(url: string | null | undefined): string | null {
-  return url && /^https?:\/\//i.test(url) ? url : null;
+export function remoteIcon(url: string | null | undefined, patch = ""): string | null {
+  if (!url || !/^https?:\/\//i.test(url)) return null;
+  return pinCdragonUrl(url, patch);
 }
 
 function numberOrNull(value: unknown): number | null {
@@ -210,9 +233,11 @@ export function unwrapDetail(raw: unknown): SiteDetail | null {
     grade: d.grade as Grade,
     pickRate: numberOrNull(d.pickRate),
     winRate: numberOrNull(d.winRate),
+    sample: numberOrNull(d.sample),
     score: numberOrNull(d.score),
     augments: Array.isArray(d.augments) ? d.augments.filter(isChampionAugment) : [],
     coreItems: Array.isArray(d.coreItems) ? d.coreItems.filter(isNamedIcon) : [],
+    itemBuilds: Array.isArray(d.itemBuilds) ? d.itemBuilds.filter(isItemBuild) : [],
     summoners: Array.isArray(d.summoners) ? d.summoners.filter(isNamedIcon) : [],
     skillOrder: typeof d.skillOrder === "string" ? d.skillOrder : "",
     skills: Array.isArray(d.skills) ? d.skills.filter(isNamedIcon) : [],
@@ -221,6 +246,12 @@ export function unwrapDetail(raw: unknown): SiteDetail | null {
 
 function isNamedIcon(row: unknown): row is SiteNamedIcon {
   return row != null && typeof row === "object" && typeof (row as SiteNamedIcon).name === "string";
+}
+
+function isItemBuild(row: unknown): row is SiteItemBuild {
+  if (!row || typeof row !== "object") return false;
+  const value = row as SiteItemBuild;
+  return typeof value.id === "number" && Array.isArray(value.items) && value.items.every(isNamedIcon);
 }
 
 function isChampionAugment(row: unknown): row is SiteChampionAugment {
