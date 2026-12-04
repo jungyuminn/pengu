@@ -29,8 +29,34 @@ describe("champion search", () => {
   it("matches nicknames and master yi initials", () => {
     expect(matchesChampionSearch(yi, "마이")).toBe(true);
     expect(matchesChampionSearch(yi, "ㅁㅅㅌㅇ")).toBe(true);
+    expect(matchesChampionSearch(yi, "ㅁㅇ")).toBe(true);
     expect(matchesChampionSearch(yi, "masteryi")).toBe(true);
     expect(matchesChampionSearch(tf, "트페")).toBe(true);
+    expect(matchesChampionSearch(tf, "ㅌㅍ")).toBe(true);
+    expect(matchesChampionSearch(tf, "tf")).toBe(true);
     expect(matchesChampionSearch(tf, "twistedfate")).toBe(true);
+  });
+
+  it("matches two-syllable shorts and community names", () => {
+    const ez = championSearchText({
+      id: 81,
+      key: "Ezreal",
+      names: { ko: "이즈리얼", en: "Ezreal" },
+    });
+    const ryze = championSearchText({
+      id: 13,
+      key: "Ryze",
+      names: { ko: "라이즈", en: "Ryze" },
+    });
+    const cait = championSearchText({
+      id: 51,
+      key: "Caitlyn",
+      names: { ko: "케이틀린", en: "Caitlyn" },
+    });
+    expect(matchesChampionSearch(ez, "이즈")).toBe(true);
+    expect(matchesChampionSearch(ez, "ㅇㅈ")).toBe(true);
+    expect(matchesChampionSearch(ryze, "이즈")).toBe(false);
+    expect(matchesChampionSearch(cait, "케틀")).toBe(true);
+    expect(matchesChampionSearch(tf, "페이트")).toBe(true);
   });
 });
