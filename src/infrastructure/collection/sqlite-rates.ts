@@ -1,7 +1,9 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { MatchSample } from "../../domain/collection-match";
+import { newestPatch, type MatchSample } from "../../domain/collection-match";
 import type { CollectionRates } from "../../domain/collection-rates";
 import { canonicalSpellPair } from "../../domain/summoner-spell";
+import { timed } from "./collect-timings";
+import { addMatchBags } from "./sqlite-item-bags";
 
 type SqlCount = {
   champion?: number;
@@ -220,11 +222,12 @@ export function addMatchRates(db: DatabaseSync, game: MatchSample, patch: string
   for (const row of pairHolders.values()) {
     pair.run(patch, row.champion, row.augment, row.holders, row.wins);
   }
+  timed("sqlite-bags", () => addMatchBags(db, game, patch));
 }
 
 export function latestPatch(db: DatabaseSync): string | null {
-  const row = db.prepare("SELECT patch FROM rate_patches ORDER BY games DESC, patch DESC LIMIT 1").get() as SqlCount | undefined;
-  return row?.patch ?? null;
+  const rows = db.prepare("SELECT patch FROM rate_patches WHERE games > 0").all() as SqlCount[];
+  return newestPatch(rows.map((row) => row.patch));
 }
 
 export function patchCounts(db: DatabaseSync) {

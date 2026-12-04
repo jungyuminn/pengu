@@ -9,6 +9,10 @@ export function mergeItemIcons(detail: ChampionDetail, icons: Map<string, string
   return {
     ...detail,
     coreItems: detail.coreItems.map((item) => withIcon(item, icons)),
+    itemBuilds: (detail.itemBuilds ?? []).map((build) => ({
+      ...build,
+      items: build.items.map((item) => withIcon(item, icons)),
+    })),
     startingItems: detail.startingItems.map((item) => withIcon(item, icons)),
   };
 }

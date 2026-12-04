@@ -57,7 +57,7 @@ describe("applyLocalRates", () => {
     expect(snapshot.source).toBe("local");
     expect(snapshot.attribution).toBe("로컬 수집");
     expect(snapshot.games).toBe(100);
-    expect(snapshot.champions[0]).toMatchObject({ names: { ko: "뽀삐" }, winRate: 60, pickRate: 50 });
+    expect(snapshot.champions[0]).toMatchObject({ names: { ko: "뽀삐" }, winRate: 60, pickRate: 50, sample: 50 });
     expect(snapshot.champions[1]).toMatchObject({ names: { ko: "오공" }, winRate: 50 });
     expect(snapshot.champions[2]).toMatchObject({ names: { ko: "희귀챔" }, winRate: 90 });
     expect(scoreOf(snapshot.champions, "희귀챔")).toBeGreaterThan(scoreOf(snapshot.champions, "뽀삐"));
@@ -95,8 +95,10 @@ describe("applyLocalRates", () => {
     );
 
     expect(detail.coreItems.map((row) => row.id)).toEqual([3078, 3084]);
+    expect(detail.itemBuilds?.map((row) => row.items.map((item) => item.id))).toEqual([[3078, 3084]]);
     expect(detail.grade).toBe(snapshot.champions[0]?.grade);
     expect(detail.winRate).toBe(60);
+    expect(detail.sample).toBe(50);
     expect(detail.augments.map((row) => row.name)).toEqual(["희귀", "거인", "벌이다"]);
     expect(detail.augments[0]).toMatchObject({ name: "희귀", winRate: 100 });
     expect(detail.augments[1]).toMatchObject({ name: "거인", winRate: 70, pickRate: 40 });
@@ -105,6 +107,34 @@ describe("applyLocalRates", () => {
     expect(detail.startingItems).toEqual([]);
     expect(detail.skillOrder).toBe("Q > W > E");
     expect(detail.trios).toEqual([]);
+  });
+
+  it("keeps the main core and extra item paths from clustered bags", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    const detail = applyLocalChampionDetail(sampleDetail(), {
+      ...rates,
+      championBuilds: [
+        { champion: 1, signature: 3115, items: [3115, 3100, 3089], holders: 80 },
+        { champion: 1, signature: 6672, items: [6672, 3031, 3036], holders: 40 },
+      ],
+    }, snapshot);
+    expect(detail.coreItems.map((row) => row.id)).toEqual([3115, 3100, 3089]);
+    expect(detail.itemBuilds?.map((row) => row.id)).toEqual([3115, 6672]);
+    expect(detail.itemBuilds?.[1]?.items.map((row) => row.id)).toEqual([6672, 3031, 3036]);
+  });
+
+  it("drops personal skill upgrades from champion-detail tables", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    const detail = applyLocalChampionDetail(sampleDetail(), {
+      ...rates,
+      championAugments: [
+        ...rates.championAugments,
+        { champion: 1, augment: 3170, holders: 20, wins: 18, matches: 20 },
+        { champion: 1, augment: 3176, holders: 25, wins: 16, matches: 25 },
+      ],
+    }, snapshot);
+    expect(detail.augments.map((row) => row.name)).toEqual(["희귀", "거인", "벌이다"]);
+    expect(detail.augments.some((row) => row.id === 3170 || row.id === 3176)).toBe(false);
   });
 
   it("drops leftover starting items and skill order when none is frozen", () => {
@@ -140,11 +170,12 @@ describe("applyLocalRates", () => {
     );
     const long = snapshot.champions.find((row) => row.names.ko === "긴55");
     const short = snapshot.champions.find((row) => row.names.ko === "짧은70");
-    expect(long).toMatchObject({ winRate: 55, grade: "S" });
+    expect(short).toMatchObject({ winRate: 70, grade: "S" });
+    expect(long).toMatchObject({ winRate: 55 });
     expect(long?.score ?? 0).toBeGreaterThan(short?.score ?? 0);
   });
 
-  it("sorts champion-detail augments by adjusted win rate", () => {
+  it("sorts champion-detail augments by extra wins", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
     const shuffled = sampleDetail();
     shuffled.augments = [shuffled.augments[2]!, shuffled.augments[1]!, shuffled.augments[0]!];

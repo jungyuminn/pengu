@@ -1,5 +1,5 @@
-import type { AugmentStat, StatsSnapshot } from "../domain/augment";
-import type { ChampionAugmentRow, ChampionDetail, NamedIcon } from "../domain/champion-detail";
+import { isPersonalSkillAugment, type AugmentStat, type StatsSnapshot } from "../domain/augment";
+import type { ChampionAugmentRow, ChampionDetail, ChampionItemBuild, NamedIcon } from "../domain/champion-detail";
 import type { ChampionStat } from "../domain/champion";
 import type { CollectionRates } from "../domain/collection-rates";
 import { compareGradeThenScore } from "../domain/augment-place";
@@ -34,8 +34,9 @@ export function applyLocalRates(identity: StatsSnapshot, rates: CollectionRates,
     augmentHolders.set(row.augment, row.holders);
     augmentMatches.set(row.augment, row.matches);
   }
+  const listedAugments = identity.augments.filter((row) => !isPersonalSkillAugment(row));
   const augmentScored = scoredGradesByGroups(
-    rarityGroups(identity.augments.map((row) => ({ id: row.numericId, rarity: row.rarity }))),
+    rarityGroups(listedAugments.map((row) => ({ id: row.numericId, rarity: row.rarity }))),
     augmentWins,
     augmentHolders,
     augmentMatches,
@@ -47,7 +48,7 @@ export function applyLocalRates(identity: StatsSnapshot, rates: CollectionRates,
     syncedAt,
     attribution: "로컬 수집",
     games: rates.games,
-    augments: identity.augments.map((row) => overlayAugment(row, rates.games, augmentRate, augmentHolders, augmentScored)),
+    augments: listedAugments.map((row) => overlayAugment(row, rates.games, augmentRate, augmentHolders, augmentScored)),
     champions: identity.champions.map((row) => overlayChampion(row, rates.games, championRate, championGames, championScored)),
   };
 }
@@ -60,7 +61,9 @@ export function applyLocalChampionDetail(
 ): ChampionDetail {
   const champ = snapshot.champions.find((row) => row.id === detail.id);
   const appearances = rates.champions.find((row) => row.champion === detail.id)?.appearances ?? 0;
-  const local = rates.championAugments.filter((row) => row.champion === detail.id && row.holders > 0);
+  const local = rates.championAugments.filter(
+    (row) => row.champion === detail.id && row.holders > 0 && !isPersonalSkillAugment({ numericId: row.augment }),
+  );
   const catalog = new Map(snapshot.augments.flatMap((row) => (row.numericId ? [[row.numericId, row] as const] : [])));
   const skins = new Map(detail.augments.flatMap((row) => (row.id ? [[row.id, row] as const] : [])));
   const rows = local.map((row) => collectedChampionAugment(row.augment, catalog.get(row.augment), skins.get(row.augment)));
@@ -69,25 +72,43 @@ export function applyLocalChampionDetail(
   const holders = new Map(local.map((row) => [row.augment, row.holders]));
   const matches = new Map(local.map((row) => [row.augment, row.matches]));
   const scored = scoredGradesByGroups(rarityGroups(rows), wins, holders, matches);
+  const cores = localCoreItems(rates, detail.id);
 
   return {
     ...detail,
     grade: champ?.grade ?? "C",
     pickRate: champ?.pickRate ?? null,
     winRate: champ?.winRate ?? null,
+    sample: appearances > 0 ? appearances : null,
     score: champ?.score ?? null,
     patch: snapshot.patch,
     augments: rows.map((row) => overlayChampionAugment(row, appearances, winRates, holders, scored)).sort(compareGradeThenScore),
     summoners: localSummoners(rates, detail.id),
-    coreItems: localCoreItems(rates, detail.id),
+    coreItems: cores.items,
+    itemBuilds: cores.builds,
     startingItems: [],
     skillOrder: skillOrders.get(detail.id)?.trim() || "",
     trios: [],
   };
 }
 
-function localCoreItems(rates: CollectionRates, champion: number): NamedIcon[] {
-  return topCoreItems(rates.championItems ?? [], champion).map((id) => ({ id, name: "", iconUrl: null }));
+function localCoreItems(rates: CollectionRates, champion: number): { items: NamedIcon[]; builds: ChampionItemBuild[] } {
+  const rows = (rates.championBuilds ?? [])
+    .filter((row) => row.champion === champion && row.items.length)
+    .sort((left, right) => right.holders - left.holders || left.signature - right.signature);
+  const builds = rows.map((row) => ({
+    id: row.signature,
+    items: asItemIcons(row.items),
+    sample: row.holders,
+  }));
+  if (builds.length) return { items: builds[0]!.items, builds };
+  const fallback = asItemIcons(topCoreItems(rates.championItems ?? [], champion));
+  if (!fallback.length) return { items: [], builds: [] };
+  return { items: fallback, builds: [{ id: fallback[0]!.id ?? 0, items: fallback, sample: 0 }] };
+}
+
+function asItemIcons(ids: number[]): NamedIcon[] {
+  return ids.map((id) => ({ id, name: "", iconUrl: null }));
 }
 
 function localSummoners(rates: CollectionRates, champion: number): NamedIcon[] {
@@ -109,6 +130,7 @@ function overlayChampion(
     grade: scored.grades.get(row.id) ?? "C",
     pickRate: ratePercent(n, games),
     winRate: n > 0 ? (winRates.get(row.id) ?? null) : null,
+    sample: n > 0 ? n : null,
     score: scored.scores.get(row.id) ?? null,
   };
 }

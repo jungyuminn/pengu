@@ -53,6 +53,35 @@ describe("PublishLocalStats", () => {
     expect(details.get(1)?.detail.trios).toEqual([]);
   });
 
+  it("writes clustered item paths onto champion details", async () => {
+    const details = new Map<number, CachedChampionDetail>([[1, cached(detail(1))]]);
+    const rates: CollectionRates = {
+      patch: "16.23",
+      games: 100,
+      champions: [{ champion: 1, appearances: 50, wins: 30 }],
+      augments: [{ augment: 11, holders: 80, wins: 48, matches: 80 }],
+      championAugments: [{ champion: 1, augment: 11, holders: 20, wins: 14, matches: 20 }],
+      championItems: [{ champion: 1, item: 3084, holders: 20 }],
+      championBuilds: [
+        { champion: 1, signature: 3115, items: [3115, 3100, 3089], holders: 80 },
+        { champion: 1, signature: 6672, items: [6672, 3031, 3036], holders: 40 },
+      ],
+    };
+    await new PublishLocalStats(
+      { latestPatch: () => "16.23", rates: () => rates },
+      { read: async () => snapshot(), write: async () => undefined },
+      {
+        list: async () => [...details.keys()],
+        read: async (id) => details.get(id) ?? null,
+        write: async (id, next) => {
+          details.set(id, { syncedAt: "now", schema: CHAMPION_DETAIL_SCHEMA, detail: next });
+        },
+      },
+    ).execute();
+    expect(details.get(1)?.detail.coreItems.map((row) => row.id)).toEqual([3115, 3100, 3089]);
+    expect(details.get(1)?.detail.itemBuilds?.map((row) => row.id)).toEqual([3115, 6672]);
+  });
+
   it("builds identity from the game catalog when the cache is empty", async () => {
     const details = new Map<number, CachedChampionDetail>();
     let written: StatsSnapshot | null = null;

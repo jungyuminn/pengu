@@ -69,6 +69,34 @@ describe("mergeItemNames", () => {
     );
     expect(merged.summoners.map((item) => item.name)).toEqual(["표식", "점멸"]);
   });
+
+  it("names extra item builds and drops boots from them", () => {
+    const merged = mergeItemNames(
+      {
+        ...detail(),
+        itemBuilds: [
+          {
+            id: 3115,
+            sample: 40,
+            items: [
+              { id: 3115, name: "纳什之牙", iconUrl: null },
+              { id: 3006, name: "狂战士胫甲", iconUrl: null },
+            ],
+          },
+        ],
+      },
+      {
+        itemById: new Map([[3115, "내셔의 이빨"], [3006, "광전사의 경갑"]]),
+        itemByName: new Map(),
+        itemTextById: new Map(),
+        spellById: new Map(),
+        spellByName: new Map(),
+      },
+    );
+    expect(merged.itemBuilds).toEqual([
+      { id: 3115, sample: 40, items: [{ id: 3115, name: "내셔의 이빨", iconUrl: null, description: null }] },
+    ]);
+  });
 });
 
 function detail(): ChampionDetail {

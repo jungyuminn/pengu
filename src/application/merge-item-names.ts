@@ -18,17 +18,28 @@ export function mergeItemNames(detail: ChampionDetail, names: GearNameIndex | nu
     return {
       ...detail,
       coreItems: withoutBoots(detail.coreItems),
+      itemBuilds: namedBuilds(detail, null),
       summoners: orderSummonerSpells(detail.summoners),
     };
   }
   return {
     ...detail,
     coreItems: withoutBoots(detail.coreItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById))),
+    itemBuilds: namedBuilds(detail, names),
     startingItems: detail.startingItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById)),
     summoners: orderSummonerSpells(
       detail.summoners.map((item) => translate(item, names.spellById, names.spellByName)),
     ),
   };
+}
+
+function namedBuilds(detail: ChampionDetail, names: GearNameIndex | null) {
+  return (detail.itemBuilds ?? []).map((build) => {
+    const items = names
+      ? withoutBoots(build.items.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById)))
+      : withoutBoots(build.items);
+    return { ...build, items, id: items.find((item) => item.id === build.id)?.id ?? items[0]?.id ?? build.id };
+  });
 }
 
 function translate(

@@ -32,6 +32,13 @@ export interface ChampionItemRate {
   holders: number;
 }
 
+export interface ChampionBuildRate {
+  champion: number;
+  signature: number;
+  items: number[];
+  holders: number;
+}
+
 export interface CollectionRates {
   patch: string;
   games: number;
@@ -40,4 +47,5 @@ export interface CollectionRates {
   championAugments: ChampionAugmentRate[];
   championSpells?: ChampionSpellRate[];
   championItems?: ChampionItemRate[];
+  championBuilds?: ChampionBuildRate[];
 }

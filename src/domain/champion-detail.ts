@@ -31,6 +31,12 @@ export interface ChampionTrioRow {
   winRate: number | null;
 }
 
+export interface ChampionItemBuild {
+  id: number;
+  items: NamedIcon[];
+  sample: number;
+}
+
 export interface ChampionDetail {
   id: number;
   name: string;
@@ -41,10 +47,12 @@ export interface ChampionDetail {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  sample?: number | null;
   score?: number | null;
   patch: string;
   augments: ChampionAugmentRow[];
   coreItems: NamedIcon[];
+  itemBuilds?: ChampionItemBuild[];
   startingItems: NamedIcon[];
   summoners: NamedIcon[];
   skillOrder: string;

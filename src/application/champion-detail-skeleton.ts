@@ -12,6 +12,7 @@ export function championDetailSkeleton(champ: ChampionStat, patch: string): Cham
     grade: champ.grade,
     pickRate: champ.pickRate,
     winRate: champ.winRate,
+    sample: champ.sample ?? null,
     score: champ.score ?? null,
     patch,
     augments: [],

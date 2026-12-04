@@ -10,6 +10,7 @@ export interface ChampionStat {
   grade: Grade;
   pickRate: number | null;
   winRate: number | null;
+  sample?: number | null;
   score?: number | null;
 }
 
