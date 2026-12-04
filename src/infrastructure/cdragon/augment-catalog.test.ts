@@ -13,6 +13,7 @@ describe("mapCherryAugments", () => {
           augmentLargeIconPath: "/lol-game-data/assets/ASSETS/Characters/TFT16/HUD/Icons/Augments/OmniSoul.png",
         },
         { id: 1001, augmentNameId: "BEES", nameTRA: "벌이다!!!", rarity: "kGold" },
+        { id: 3170, augmentNameId: "GoH_PentakillAug_Q", nameTRA: "헤비", rarity: "kGold" },
         { id: 9, augmentNameId: "EventPick", nameTRA: "이벤트", rarity: "kEventChoice" },
       ],
       [

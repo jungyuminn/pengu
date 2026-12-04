@@ -1,5 +1,5 @@
 import type { AugmentStat } from "../../domain/augment";
-import { rarityFromLabel } from "../../domain/augment";
+import { isPersonalSkillAugment, rarityFromLabel } from "../../domain/augment";
 import { getJson } from "../http";
 import { cdragonAssetUrl } from "./augment-icons";
 
@@ -24,8 +24,9 @@ export function mapCherryAugments(koRows: CherryAugmentRow[], enRows: CherryAugm
     if (!Number.isFinite(numericId) || numericId <= 0) continue;
     const rarity = rarityFromLabel(row.rarity);
     if (rarity === "unknown") continue;
-    const en = enById.get(numericId);
     const key = String(row.augmentNameId ?? numericId);
+    if (isPersonalSkillAugment({ id: key, numericId })) continue;
+    const en = enById.get(numericId);
     const icon = row.augmentLargeIconPath || en?.augmentLargeIconPath;
     augments.push({
       id: key,

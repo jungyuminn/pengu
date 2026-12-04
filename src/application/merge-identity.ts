@@ -1,4 +1,4 @@
-import type { AugmentStat } from "../domain/augment";
+import { isPersonalSkillAugment, type AugmentStat } from "../domain/augment";
 import type { ChampionStat } from "../domain/champion";
 import type { CollectionRates } from "../domain/collection-rates";
 
@@ -25,7 +25,9 @@ export function mergeIdentity(
     ...rates.championAugments.map((row) => row.augment),
   ]);
   const champions = [...championIds].map((id) => namedChampion(id, champNames.get(id), champCache.get(id)));
-  const augments = [...augmentIds].map((id) => namedAugment(id, augNames.get(id), augCache.get(id)));
+  const augments = [...augmentIds]
+    .map((id) => namedAugment(id, augNames.get(id), augCache.get(id)))
+    .filter((row) => !isPersonalSkillAugment(row));
   if (!champions.length) return null;
   return { champions, augments };
 }

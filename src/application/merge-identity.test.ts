@@ -22,6 +22,7 @@ describe("mergeIdentity", () => {
         augments: [
           { augment: 11, holders: 1, wins: 1, matches: 1 },
           { augment: 14, holders: 1, wins: 0, matches: 1 },
+          { augment: 3176, holders: 8, wins: 4, matches: 8 },
         ],
         championAugments: [],
       },

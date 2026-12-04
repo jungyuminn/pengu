@@ -13,6 +13,16 @@ export function rarityFromLabel(value: string | number | undefined): Rarity {
   return "unknown";
 }
 
+const PERSONAL_SKILL_AUGMENT_PREFIX = "GoH_PentakillAug_";
+const PERSONAL_SKILL_AUGMENT_IDS = new Set([3170, 3171, 3172, 3173, 3176]);
+
+export function isPersonalSkillAugment(row: { id?: string | number | null; numericId?: number | null }): boolean {
+  const key = String(row.id ?? "");
+  if (key.startsWith(PERSONAL_SKILL_AUGMENT_PREFIX)) return true;
+  const numeric = row.numericId ?? (typeof row.id === "number" ? row.id : Number(key));
+  return Number.isInteger(numeric) && PERSONAL_SKILL_AUGMENT_IDS.has(numeric);
+}
+
 export type StatsSource = "local";
 
 export interface AugmentNames {
