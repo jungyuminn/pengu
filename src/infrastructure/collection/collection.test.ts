@@ -68,7 +68,9 @@ describe("LCU chain", () => {
     const participants = [["seed", "neighbour", "outside"], ["neighbour", "last"], ["last", "outside"]];
     const { dir, source, budget, request } = await chainFixture(["neighbour", "last", "unconnected"], async route => {
       const account = route.match(/^\/lol-match-history\/v1\/products\/lol\/(\w+)\/matches\?begIndex=0&endIndex=19$/)?.[1];
-      if (account && Object.hasOwn(histories, account)) return { games: histories[account].map(id => game(id)) };
+      if (account && Object.hasOwn(histories, account)) {
+        return { games: histories[account].map(id => game(id, "16.23.1")) };
+      }
       const id = Number(route.match(/^\/lol-match-history\/v1\/games\/(\d+)$/)?.[1]);
       if (id >= 1 && id <= 3) return game(id, "16.23.1", participants[id - 1]);
       throw new Error("unexpected request");
@@ -189,7 +191,7 @@ describe("local match collection", () => {
       expect(store.stats("16.22").augments).toContainEqual({ champion: 1, augment: 13, holders: 2 });
       expect(store.stats("16.22").items).toContainEqual({ champion: 1, item: 3006, holders: 2 });
       expect(store.stats("16.23").games).toBe(1);
-      expect(store.latestPatch()).toBe("16.22");
+      expect(store.latestPatch()).toBe("16.23");
       expect(store.rates("16.22").champions).toContainEqual({ champion: 1, appearances: 2, wins: 2 });
       expect(store.rates("16.22").augments).toContainEqual({ augment: 13, holders: 20, wins: 10, matches: 2 });
       expect(store.rates("16.22").championAugments).toContainEqual({
@@ -221,7 +223,7 @@ describe("local match collection", () => {
     const source = new CurrentSource(me, read);
     expect(await source.history(accountRef("b"), 0)).toBeNull();
     expect(read).not.toHaveBeenCalled();
-    expect(await source.history(me, 0)).toEqual({ gameIds: [1], nextPage: null });
+    expect(await source.history(me, 0)).toMatchObject({ gameIds: [1], nextPage: null });
     expect((await source.detail(1))?.accounts).toEqual([]);
     read.mockResolvedValueOnce(game(1, "16.22", ["other"]));
     await expect(source.detail(1)).rejects.toThrow("owner-unverified");

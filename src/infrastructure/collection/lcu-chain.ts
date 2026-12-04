@@ -2,7 +2,8 @@ import { readFile } from "fs/promises";
 import path from "path";
 import type { CollectionSource } from "../../application/collect-matches";
 import { InvalidSample } from "../../domain/collection-match";
-import { mayhemGameId, type LcuGame } from "../lcu/match-mapper";
+import { type LcuGame } from "../lcu/match-mapper";
+import { listedMayhemPage } from "./listed-history";
 import { isLcuMissing } from "../lcu/request";
 import { accountRef, lcuSample } from "./lcu-sample";
 import { connectCollectionLcu, type RequestBudget } from "./lcu-session";
@@ -123,10 +124,9 @@ export class LcuChainSource implements CollectionSource {
         throw new InvalidSample("history-window");
       }
       const next = meta?.gameIndexEnd === undefined ? offset + rows.length : meta.gameIndexEnd + 1;
-      const gameIds = rows.slice(0, 100 - offset).flatMap(row => mayhemGameId(row) ?? []);
       const fullWindow = meta?.gameIndexEnd === undefined ? rows.length === end - offset + 1 : meta.gameIndexEnd >= end;
       const hasMore = rows.length > 0 && fullWindow && Number.isSafeInteger(next) && next > offset && next < 100;
-      return { gameIds, nextPage: hasMore ? next : null };
+      return listedMayhemPage(rows.slice(0, 100 - offset), hasMore ? next : null);
     } catch (error) {
       if (isLcuMissing(error)) return null;
       throw error;

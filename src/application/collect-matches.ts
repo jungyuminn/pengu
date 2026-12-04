@@ -5,6 +5,7 @@ export const COLLECT_CONCURRENCY = 2;
 export interface HistoryPage {
   gameIds: number[];
   nextPage: number | null;
+  patches?: Record<number, string>;
 }
 
 export interface CollectionSource {

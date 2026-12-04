@@ -1,5 +1,6 @@
 import { MAYHEM_QUEUE_ID } from "./mayhem";
 
+export const COLLECTION_PLATFORM = "KR";
 export class InvalidSample extends Error {}
 
 export interface SamplePlayer {
@@ -26,12 +27,37 @@ export function positiveId(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 }
 
+export function versionPatch(version: string | undefined): string | null {
+  const patch = typeof version === "string" ? /^(\d+\.\d+)(?:\.\d+)*$/.exec(version) : null;
+  return patch?.[1] ?? null;
+}
+
+export function comparePatches(left: string, right: string): number {
+  const a = left.split(".").map(Number);
+  const b = right.split(".").map(Number);
+  const n = Math.max(a.length, b.length);
+  for (let i = 0; i < n; i++) {
+    const delta = (a[i] ?? 0) - (b[i] ?? 0);
+    if (delta) return delta;
+  }
+  return 0;
+}
+
+export function newestPatch(patches: Iterable<string | null | undefined>): string | null {
+  let best: string | null = null;
+  for (const patch of patches) {
+    if (!patch) continue;
+    if (!best || comparePatches(patch, best) > 0) best = patch;
+  }
+  return best;
+}
+
 export function samplePatch(game: MatchSample, expectedId: number): string {
   if (!positiveId(game.gameId) || game.gameId !== expectedId) throw new InvalidSample("game-id");
-  if (game.platform !== "KR" || game.queueId !== MAYHEM_QUEUE_ID || game.mode !== "KIWI") {
+  if (game.platform !== COLLECTION_PLATFORM || game.queueId !== MAYHEM_QUEUE_ID || game.mode !== "KIWI") {
     throw new InvalidSample("region-or-mode");
   }
-  const patch = typeof game.version === "string" && /^(\d+\.\d+)(?:\.\d+)*$/.exec(game.version);
+  const patch = versionPatch(game.version);
   if (!patch) throw new InvalidSample("game-version");
   if (game.players.length !== 10) throw new InvalidSample("player-count");
   const seen = new Set<number>();
@@ -59,5 +85,5 @@ export function samplePatch(game: MatchSample, expectedId: number): string {
   if (teams.get(100)?.size !== 5 || teams.get(200)?.size !== 5 || teams.get(100)?.wins === teams.get(200)?.wins) {
     throw new InvalidSample("teams");
   }
-  return patch[1];
+  return patch;
 }

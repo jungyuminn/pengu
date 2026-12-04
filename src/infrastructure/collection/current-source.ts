@@ -1,5 +1,6 @@
 import type { CollectionSource } from "../../application/collect-matches";
-import { gamesFromList, mayhemGameId, type LcuMatchList } from "../lcu/match-mapper";
+import { gamesFromList, type LcuMatchList } from "../lcu/match-mapper";
+import { listedMayhemPage } from "./listed-history";
 import { isLcuMissing } from "../lcu/request";
 import { accountRef, lcuSample } from "./lcu-sample";
 import { connectCollectionLcu, type RequestBudget } from "./lcu-session";
@@ -21,7 +22,7 @@ export class CurrentSource implements CollectionSource {
       ) as LcuMatchList | null;
       if (!Array.isArray(list?.games) && !Array.isArray(list?.games?.games)) throw new Error("전적 목록 형식을 확인할 수 없습니다.");
       const rows = gamesFromList(list);
-      return { gameIds: rows.flatMap(row => mayhemGameId(row) ?? []), nextPage: page < 4 && rows.length === 20 ? page + 1 : null };
+      return listedMayhemPage(rows, page < 4 && rows.length === 20 ? page + 1 : null);
     } catch (error) {
       if (isLcuMissing(error)) return null;
       throw error;
