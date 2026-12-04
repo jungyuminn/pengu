@@ -370,30 +370,54 @@ button#preview {
   color: var(--text);
 }
 
-* {
+.list-wrap,
+.detail-pane,
+.me-pane-body {
   scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.list-wrap:hover,
+.detail-pane:hover,
+.me-pane-body:hover {
   scrollbar-color: var(--thumb) transparent;
 }
 
-*::-webkit-scrollbar {
+.list-wrap::-webkit-scrollbar,
+.detail-pane::-webkit-scrollbar,
+.me-pane-body::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-*::-webkit-scrollbar-track {
+.list-wrap::-webkit-scrollbar-track,
+.detail-pane::-webkit-scrollbar-track,
+.me-pane-body::-webkit-scrollbar-track {
   background: transparent;
 }
 
-*::-webkit-scrollbar-thumb {
-  background: var(--thumb);
+.list-wrap::-webkit-scrollbar-thumb,
+.detail-pane::-webkit-scrollbar-thumb,
+.me-pane-body::-webkit-scrollbar-thumb {
+  background: transparent;
   border-radius: 999px;
 }
 
-*::-webkit-scrollbar-thumb:hover {
+.list-wrap:hover::-webkit-scrollbar-thumb,
+.detail-pane:hover::-webkit-scrollbar-thumb,
+.me-pane-body:hover::-webkit-scrollbar-thumb {
+  background: var(--thumb);
+}
+
+.list-wrap::-webkit-scrollbar-thumb:hover,
+.detail-pane::-webkit-scrollbar-thumb:hover,
+.me-pane-body::-webkit-scrollbar-thumb:hover {
   background: var(--accent);
 }
 
-*::-webkit-scrollbar-corner {
+.list-wrap::-webkit-scrollbar-corner,
+.detail-pane::-webkit-scrollbar-corner,
+.me-pane-body::-webkit-scrollbar-corner {
   background: transparent;
 }
 

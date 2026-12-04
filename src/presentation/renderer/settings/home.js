@@ -6,7 +6,7 @@ function paintHome(state) {
   const home = state?.home ?? {};
   const first = !pane.querySelector("[data-home-root]");
   pane.innerHTML = `<div class="home" data-home-root>
-    ${metaHeadHtml(home)}
+    ${metaHeadHtml(home, state?.snapshot?.syncedAt)}
     ${metaChampionsHtml(home.metaChampions)}
     ${metaAugmentsHtml(home.metaAugments)}
   </div>`;
@@ -58,15 +58,23 @@ function highlightMatch(scrollTo = false) {
   }
 }
 
-function metaHeadHtml(home) {
+function metaHeadHtml(home, syncedAt) {
   const patch = String(home.patchLabel ?? "").trim();
   const count = String(home.sampleLabel ?? "").trim();
-  const line = [patch, count].filter(Boolean).join(" · ");
+  const stamp = syncedStamp(syncedAt);
+  const line = [patch, count, stamp].filter(Boolean).join(" · ");
   if (!line) return "";
   return `<header class="home-head">
     <p class="home-patch">${escapeHtml(line)}</p>
     <h1>이번 패치 메타</h1>
   </header>`;
+}
+
+function syncedStamp(value) {
+  const at = new Date(value);
+  if (Number.isNaN(at.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${at.getFullYear()}.${pad(at.getMonth() + 1)}.${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())} 기준`;
 }
 
 function metaChampionsHtml(rows) {

@@ -108,14 +108,40 @@ function rowMatches(row, query) {
   if (!query) return true;
   const item = findChampion(Number(row.dataset.id));
   if (item) return championMatches(item, query);
-  return normalize(row.dataset.search || "").includes(query);
+  return matchesSearch(row.dataset.search || "", query);
 }
 
 function championMatches(item, query) {
-  const haystack = normalize(
-    item.searchText || [item.names?.ko, item.names?.en, item.key, choseong(item.names?.ko || "")].filter(Boolean).join("|"),
-  );
-  return haystack.includes(query);
+  const haystack =
+    item.searchText || [item.names?.ko, item.names?.en, item.key, choseong(item.names?.ko || "")].filter(Boolean).join("|");
+  return matchesSearch(haystack, query);
+}
+
+function matchesSearch(searchText, query) {
+  const needle = normalize(query);
+  if (!needle) return true;
+  const tokens = String(searchText ?? "")
+    .split("|")
+    .map((token) => normalize(token))
+    .filter(Boolean);
+  if (isChoseongOnly(needle)) {
+    return tokens.some((token) => isChoseongOnly(token) && token.includes(needle));
+  }
+  if (needle.length <= 2) {
+    return tokens.some((token) => token.startsWith(needle));
+  }
+  return tokens.some((token) => token.includes(needle));
+}
+
+function isChoseongOnly(value) {
+  if (!value) return false;
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    const compat = code >= 0x3131 && code <= 0x314e;
+    const lead = code >= 0x1100 && code <= 0x1112;
+    if (!compat && !lead) return false;
+  }
+  return true;
 }
 
 function championRow(item, rank) {
@@ -361,10 +387,22 @@ function bodyHtml(detail) {
       ${stat("순위", rank == null ? "-" : `${rank}위`)}
       ${stat("승률", pct(detail.winRate))}
       ${stat("픽률", pct(detail.pickRate, 2))}
+      ${stat("표본", pickSample(detail))}
     </dl>
     ${augmentSections(detail)}
-    ${iconSection("코어 아이템", detail.coreItems)}
+    ${itemBuildSections(detail)}
   `;
+}
+
+function itemBuildSections(detail) {
+  const builds = (detail.itemBuilds ?? []).filter((row) => row.items?.length);
+  if (builds.length > 1) {
+    return builds.map((build) => {
+      const named = build.items.find((item) => item.id === build.id) || build.items[0];
+      return iconSection(named?.name || "코어 아이템", build.items, true);
+    }).join("");
+  }
+  return iconSection("코어 아이템", detail.coreItems, true);
 }
 
 function iconSection(title, items, sequenced = false) {
@@ -413,6 +451,20 @@ function augmentRow(row) {
 function iconCard(item) {
   const text = [item.name, item.description].filter(Boolean).join("\n");
   return `<div class="icon-card"${tipAttr(text)}>${icon(item.iconUrl, item.name)}<span>${escapeHtml(item.name)}</span></div>`;
+}
+
+function pickSample(detail) {
+  const games = latestState.snapshot?.games;
+  const champ = latestState.snapshot?.champions?.find((row) => row.id === detail.id);
+  const sample = typeof detail.sample === "number" ? detail.sample : champ?.sample;
+  const n =
+    typeof sample === "number" && Number.isFinite(sample) && sample >= 0
+      ? Math.trunc(sample)
+      : detail.pickRate == null || games == null || games <= 0
+        ? null
+        : Math.round((detail.pickRate / 100) * games);
+  if (n == null || !Number.isFinite(n) || n < 0) return "-";
+  return n.toLocaleString("ko-KR");
 }
 
 function stat(label, value) {

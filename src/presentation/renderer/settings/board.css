@@ -532,15 +532,11 @@ html.me-closed .board {
   overflow: hidden;
   background: var(--surface);
   border-radius: 8px;
-  padding: 8px 10px;
-}
-
-.aug-row img,
-.aug-row .tier-mark {
-  flex-shrink: 0;
+  padding: 6px 8px;
 }
 
 .aug-row img {
+  flex-shrink: 0;
   width: 32px;
   height: 32px;
   border-radius: 8px;
@@ -553,6 +549,8 @@ html.me-closed .board {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .aug-row .rates {
@@ -560,11 +558,14 @@ html.me-closed .board {
   flex-direction: column;
   align-items: flex-end;
   gap: 1px;
-  flex-shrink: 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 1.2;
   white-space: nowrap;
+}
+
+.aug-row .tier-mark {
+  flex-shrink: 0;
 }
 
 .skill {
