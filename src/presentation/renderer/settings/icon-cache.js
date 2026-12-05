@@ -54,7 +54,8 @@ function collectIconUrls(detail) {
     ...(detail?.augments ?? []).map((row) => row.iconUrl),
     ...(detail?.startingItems ?? []).map((row) => row.iconUrl),
     ...(detail?.coreItems ?? []).map((row) => row.iconUrl),
-    ...(detail?.itemBuilds ?? []).flatMap((build) => (build.items ?? []).map((row) => row.iconUrl)),
+    ...(detail?.itemBuilds ?? []).flatMap(build => [build.items, build.options, build.armorOptions, build.mrOptions]
+      .flatMap(items => (items ?? []).map(row => row.iconUrl))),
     ...(detail?.summoners ?? []).map((row) => row.iconUrl),
     ...(detail?.skills ?? []).map((row) => row.iconUrl),
     ...(detail?.trios ?? []).flatMap((trio) => (trio.icons ?? []).map((row) => row.iconUrl)),

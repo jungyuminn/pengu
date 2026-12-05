@@ -54,9 +54,17 @@ export interface SiteChampionAugment {
 }
 
 export interface SiteItemBuild {
+  recommended?: boolean;
   id: number;
   items: SiteNamedIcon[];
   sample: number;
+  eligible?: number;
+  pickRate?: number;
+  winRate?: number;
+  label?: string;
+  options?: SiteNamedIcon[];
+  armorOptions?: SiteNamedIcon[];
+  mrOptions?: SiteNamedIcon[];
 }
 
 export interface SiteDetail {
@@ -251,7 +259,9 @@ function isNamedIcon(row: unknown): row is SiteNamedIcon {
 function isItemBuild(row: unknown): row is SiteItemBuild {
   if (!row || typeof row !== "object") return false;
   const value = row as SiteItemBuild;
-  return typeof value.id === "number" && Array.isArray(value.items) && value.items.every(isNamedIcon);
+  return typeof value.id === "number" && Array.isArray(value.items) && value.items.every(isNamedIcon)
+    && (value.label == null || typeof value.label === "string")
+    && [value.options,value.armorOptions,value.mrOptions].every(xs => xs == null || Array.isArray(xs) && xs.every(isNamedIcon));
 }
 
 function isChampionAugment(row: unknown): row is SiteChampionAugment {

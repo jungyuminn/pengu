@@ -12,6 +12,8 @@ html[data-theme="dark"] {
   --muted: #9aa6b8;
   --soft: #c5cdd8;
   --accent: #3d7eff;
+  --win: #2bb673;
+  --loss: #e25c6a;
   --danger: #e81123;
   --press: rgba(255, 255, 255, 0.1);
   --ripple: rgba(255, 255, 255, 0.22);
@@ -34,6 +36,8 @@ html[data-theme="light"] {
   --muted: #5b6575;
   --soft: #3d4656;
   --accent: #2f6ef0;
+  --win: #1f9d5c;
+  --loss: #d6455a;
   --danger: #e81123;
   --press: rgba(20, 24, 33, 0.08);
   --ripple: rgba(20, 24, 33, 0.14);

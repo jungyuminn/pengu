@@ -395,21 +395,27 @@ function bodyHtml(detail) {
 }
 
 function itemBuildSections(detail) {
-  const builds = (detail.itemBuilds ?? []).filter((row) => row.items?.length);
-  if (builds.length > 1) {
-    return builds.map((build) => {
+  const builds = (detail.itemBuilds ?? []).filter((row) => row.items?.length || Number.isFinite(row.winRate));
+  if (builds.length) {
+    const list = builds.map((build) => {
       const named = build.items.find((item) => item.id === build.id) || build.items[0];
-      return iconSection(named?.name || "코어 아이템", build.items, true);
+      const title = build.label || (builds.length > 1 ? named?.name : "코어 아이템") || "코어 아이템";
+      const rates = Number.isFinite(build.pickRate) && Number.isFinite(build.winRate)
+        ? `<span class="build-rates"><span>승률 <b class="wr-${wrTone(build.winRate)}">${pct(build.winRate, 2)}</b></span><span>픽률 ${pct(build.pickRate, 2)}</span></span>`
+        : "";
+      const body = build.items.length
+        ? `<div class="build-items">${build.items.map(buildIcon).join("")}</div>`
+        : `<p class="build-empty">관측된 5~6템 조합 없음</p>`;
+      return `<article class="build-block"><header class="build-head"><span class="build-label">${escapeHtml(title)}</span>${rates}</header>${body}</article>`;
     }).join("");
+    return `<section class="section"><h2>아이템 빌드</h2><div class="build-panel">${list}</div></section>`;
   }
-  return iconSection("코어 아이템", detail.coreItems, true);
+  return iconSection("코어 아이템", detail.coreItems);
 }
 
-function iconSection(title, items, sequenced = false) {
-  if (!items?.length) return "";
-  const arrow = `<span class="item-arrow" aria-hidden="true"><span class="skill-arrow"></span></span>`;
-  const body = sequenced ? items.map(iconCard).join(arrow) : items.map(iconCard).join("");
-  return `<section class="section"><h2>${title}</h2><div class="icons${sequenced ? " sequenced" : ""}">${body}</div></section>`;
+function iconSection(title, items, note = "") {
+  if (!items?.length && !note) return "";
+  return `<section class="section"><h2>${escapeHtml(title)}</h2>${note ? `<small>${escapeHtml(note)}</small>` : ""}<div class="icons">${items.map(iconCard).join("")}</div></section>`;
 }
 
 function augmentSections(detail) {
@@ -446,6 +452,18 @@ function augmentRow(row) {
     <span class="rates"><span>승률 ${pct(row.winRate)}</span><span>픽률 ${pct(row.pickRate, 2)}</span></span>
     ${gradeLetter(row.grade)}
   </div>`;
+}
+
+function wrTone(value) {
+  if (value == null || !Number.isFinite(Number(value))) return "mid";
+  if (value >= 52) return "high";
+  if (value < 50) return "low";
+  return "mid";
+}
+
+function buildIcon(item) {
+  const text = [item.name, item.description].filter(Boolean).join("\n");
+  return `<div class="build-item"${tipAttr(text)}>${icon(item.iconUrl, item.name)}</div>`;
 }
 
 function iconCard(item) {

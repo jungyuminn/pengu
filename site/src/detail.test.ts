@@ -57,8 +57,9 @@ describe("championDetail", () => {
         texts: new Map(),
       },
     });
-    expect(html).toContain('class="icons sequenced"');
-    expect(html).toMatch(/내셔의 이빨[\s\S]*item-arrow[\s\S]*라바돈의 죽음모자/);
+    expect(html).not.toContain("구매 순서 아님");
+    expect(html).not.toContain("item-arrow");
+    expect(html).toMatch(/내셔의 이빨[\s\S]*라바돈의 죽음모자/);
   });
 
   it("splits core rows by the signature item when several builds exist", () => {
@@ -76,6 +77,7 @@ describe("championDetail", () => {
     });
     expect(html).toContain("내셔의 이빨");
     expect(html).toContain("크라켄 학살자");
+    expect(html).toContain("<h3>아이템 빌드</h3>");
     expect(html).not.toContain("<h3>코어 아이템</h3>");
   });
 
@@ -83,6 +85,25 @@ describe("championDetail", () => {
     const html = championDetail(detail, "16.23", 12, { sample: 50, games: 100 });
     expect(html).toContain("<dt>픽률</dt><dd>3.60%</dd>");
     expect(html).toContain("<dt>표본</dt><dd>50</dd>");
+  });
+
+  it("renders one full inventory per direction, even when legacy options are present", () => {
+    const item = (id: number, name: string) => ({ id, name, iconUrl: null });
+    const html = championDetail({ ...detail, itemBuilds: [{
+      label: "탱커", id: 3084, sample: 80, eligible: 100, pickRate: 80, winRate: 0, items: [
+        item(3084, "강철심장"), item(3083, "워모그"), item(3075, "가시 갑옷"), item(3065, "정령의 형상"), item(3143, "란두인"),
+      ],
+      armorOptions: [item(3075, "가시 갑옷")], mrOptions: [item(3065, "정령의 형상")],
+    }] }, "16.23", 1);
+    expect(html).not.toContain('build-legend');
+    expect(html).not.toContain('build-badge');
+    expect(html).toContain('class="build-label">탱커</span>');
+    expect(html).toMatch(/승률 <b class="wr-low">0\.00%<\/b>[\s\S]*픽률 80\.00%/);
+    expect(html).not.toContain("계열 픽률");
+    expect(html).not.toContain("대표 최종 조합");
+    expect(html).not.toContain("선택템");
+    expect(html).toMatch(/강철심장[\s\S]+워모그[\s\S]+가시 갑옷[\s\S]+정령의 형상[\s\S]+란두인/);
+    expect(html).not.toContain("item-arrow");
   });
 
   it("enters with the detail animation and a cacheable skill url", () => {

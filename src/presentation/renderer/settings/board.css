@@ -400,6 +400,86 @@ html.me-closed .board {
   margin-bottom: 18px;
 }
 
+
+.build-panel {
+  padding: 12px 14px 14px;
+  border-radius: 10px;
+  background: var(--inset);
+}
+
+.build-block + .build-block {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.build-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.build-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.build-rates {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.build-rates b {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.build-rates .wr-high {
+  color: var(--win);
+}
+
+.build-rates .wr-low {
+  color: var(--loss);
+}
+
+.build-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.build-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.build-item {
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--icon-well);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.build-item img {
+  display: block;
+  width: 46px;
+  height: 46px;
+}
+
+.build-item:hover {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
 .icons {
   display: flex;
   flex-wrap: wrap;
@@ -467,8 +547,8 @@ html.me-closed .board {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  width: 64px;
+  gap: 6px;
+  width: 52px;
   font-size: 11px;
   color: var(--soft);
   text-align: center;
@@ -484,6 +564,7 @@ html.me-closed .board {
 .aug-row[data-tip],
 .match-aug[data-tip],
 .item-slot[data-tip],
+.build-item[data-tip],
 .icon-card[data-tip] {
   cursor: default;
 }

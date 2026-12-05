@@ -1,5 +1,5 @@
 import { augmentNumericId, lookupText } from "./augment-texts.js";
-import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttr } from "./format.js";
+import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttr, wrTone } from "./format.js";
 import { emptyItemCatalog, itemLabel, itemTip, type ItemCatalog } from "./items.js";
 import {
   championIconUrl,
@@ -52,7 +52,7 @@ function skillOrder(detail: SiteDetail, patch: string): string {
 }
 
 function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): string {
-  const builds = (detail.itemBuilds ?? []).filter((row) => row.items.length);
+  const builds = (detail.itemBuilds ?? []).filter((row) => row.items.length || Number.isFinite(row.winRate));
   const rows = builds.length
     ? builds
     : detail.coreItems.length
@@ -60,18 +60,23 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): strin
       : [];
   if (!rows.length) return "";
   const many = rows.length > 1;
-  const arrow = `<span class="item-arrow" aria-hidden="true"><span class="skill-arrow"></span></span>`;
-  return rows.map((build) => {
-    const cards = build.items.map((item) => {
-      const src = itemSrc(item, patch);
-      const name = escapeHtml(itemLabel(item, items.names));
-      return `<div class="icon-card"${tipAttr(itemTip(item, items))}>${img(src, name, 36)}<span>${name || "-"}</span></div>`;
-    }).join(arrow);
-    const title = many
-      ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || "코어 아이템"
-      : "코어 아이템";
-    return `<section class="section"><h3>${escapeHtml(title)}</h3><div class="icons sequenced">${cards}</div></section>`;
+  const cards = (group: SiteNamedIcon[]) => group.map((item) => {
+    const name = itemLabel(item, items.names);
+    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch), name, 46)}</div>`;
   }).join("");
+  const list = rows.map((build) => {
+    const title = build.label || (many
+      ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || "코어 아이템"
+      : "코어 아이템");
+    const rates = build.pickRate != null && build.winRate != null
+      ? `<span class="build-rates"><span>승률 <b class="wr-${wrTone(build.winRate)}">${pct(build.winRate, 2)}</b></span><span>픽률 ${pct(build.pickRate, 2)}</span></span>`
+      : "";
+    const body = build.items.length
+      ? `<div class="build-items">${cards(build.items)}</div>`
+      : `<p class="build-empty">관측된 5~6템 조합 없음</p>`;
+    return `<article class="build-block"><header class="build-head"><span class="build-label">${escapeHtml(title)}</span>${rates}</header>${body}</article>`;
+  }).join("");
+  return `<section class="section"><h3>아이템 빌드</h3><div class="build-panel">${list}</div></section>`;
 }
 
 function augmentRow(row: SiteChampionAugment, texts: Map<number, string>, patch: string): string {
