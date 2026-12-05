@@ -5,6 +5,7 @@ import { parseArgs } from "util";
 import { collectorStopAlert } from "../application/collector-stop-alert";
 import { COLLECT_CONCURRENCY, collectMatches } from "../application/collect-matches";
 import { mergeCollectedMatches } from "../application/merge-collected-matches";
+import { queueHistorySeeds } from "../application/queue-history-seeds";
 import { PublishLocalStats } from "../application/publish-local-stats";
 import { repeatAfter } from "../application/repeat-after";
 import { STATS_PUBLISH_INTERVAL_MS } from "../domain/stats-publish-interval";
@@ -12,6 +13,7 @@ import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail
 import { FileStatsCache } from "../infrastructure/cache/file-cache";
 import { RiotGameCatalog } from "../infrastructure/game-catalog";
 import { BundledSkillOrders } from "../infrastructure/skills/bundled-orders";
+import { lookupAlias } from "../infrastructure/collection/lcu-alias";
 import { ArchiveSource } from "../infrastructure/collection/archive";
 import { CurrentSource } from "../infrastructure/collection/current-source";
 import { LcuChainSource } from "../infrastructure/collection/lcu-chain";
@@ -31,6 +33,7 @@ import { runScopeCommand } from "./scope-cli";
 const usage = `Pengu 통계 수집기
   current                     현재 로그인 계정의 최근 전적 수집
   chain [범위.json]           로그인 계정에서 시작해 참가자의 LCU 전적 연쇄 탐색
+  seed <닉#태그...>           대기열을 유지한 채 그 계정 전적 0페이지를 맨 앞에 넣음
   scope <범위.json> add <닉#태그...>
                               닉네임#태그로 LCU PUUID를 확인해 허용 계정 등록
   scope <범위.json> list      등록된 허용 계정 목록
@@ -71,10 +74,11 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
+        : command === "seed" ? args.length >= 1
         : args.length === counts[command]
   );
   if (!validArgs) {
@@ -93,7 +97,10 @@ async function main() {
     print({ sent: true, to: config.to });
     return;
   }
-  const store = new SqliteCollectionStore(file, { migrate: command !== "publish" });
+  const store = new SqliteCollectionStore(file, {
+    migrate: command !== "publish" && command !== "seed",
+    releaseClaims: command !== "seed",
+  });
   let storeOpen = true;
   const interrupt = new AbortController();
   const stop = () => interrupt.abort();
@@ -108,6 +115,13 @@ async function main() {
       return;
     }
     if (command === "status") { print(store.progress()); return; }
+    if (command === "seed") {
+      if (!store.current()?.active) throw new Error("진행 중인 수집이 없습니다. chain 또는 resume 상태에서만 시드를 넣을 수 있습니다.");
+      const result = await queueHistorySeeds(store, args, { lookup: lookupAlias });
+      print(result);
+      if (result.results.some(row => row.status === "missing")) process.exitCode = 1;
+      return;
+    }
     if (command === "stats") { print(args[0] ? store.stats(args[0]) : store.patches()); return; }
     if (command === "publish") {
       const penguDir = path.resolve(values.pengu ?? path.join(process.env.APPDATA ?? homedir(), "Pengu"));
@@ -195,6 +209,7 @@ async function main() {
         print(store.progress());
         return;
       }
+      interrupt.abort();
       store.setState(run, error instanceof LcuHttpError ? "HTTP " + error.status : "interrupted");
       throw error;
     }
@@ -210,5 +225,5 @@ void main().catch(async error => {
   console.error(error instanceof Error ? error.message : "수집에 실패했습니다.");
   const alert = collectorStopAlert(error);
   if (alert) await notifyCollectorStop(mailFile, alert);
-  process.exitCode = 1;
+  process.exit(1);
 });
