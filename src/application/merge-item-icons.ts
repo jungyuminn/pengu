@@ -1,4 +1,5 @@
 import type { ChampionDetail, NamedIcon } from "../domain/champion-detail";
+import { mapBuildItems } from "./map-build-items";
 
 export function emptyItemIcons(): Map<string, string> {
   return new Map();
@@ -11,7 +12,7 @@ export function mergeItemIcons(detail: ChampionDetail, icons: Map<string, string
     coreItems: detail.coreItems.map((item) => withIcon(item, icons)),
     itemBuilds: (detail.itemBuilds ?? []).map((build) => ({
       ...build,
-      items: build.items.map((item) => withIcon(item, icons)),
+      ...mapBuildItems(build, items => items.map(item => withIcon(item, icons))),
     })),
     startingItems: detail.startingItems.map((item) => withIcon(item, icons)),
   };

@@ -3,12 +3,14 @@ import { SqliteCollectionConnection } from "./sqlite-collection-connection";
 import type { CollectionStore, WorkItem, WorkResult } from "../../application/collect-matches";
 import type { CollectionRates } from "../../domain/collection-rates";
 import { COLLECTION_PLATFORM, type MatchSample } from "../../domain/collection-match";
+import { accountRef } from "./lcu-sample";
 import { queueListedGames } from "./sqlite-history-page";
 import { DEFAULT_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { importNewMatches, type MatchImportResult } from "./sqlite-merge";
 import { addMatchRates, latestPatch, patchCounts, readRates } from "./sqlite-rates";
 import { recordCount, recordMs, timed } from "./collect-timings";
-import { readChampionBuildRates } from "./sqlite-item-bags";
+import { prepareChampionBags, readChampionBuildRates } from "./sqlite-item-bags";
+import { readBuildOutcomes, syncBuildOutcomes } from "./sqlite-build-outcomes";
 
 export interface CollectionRun {
   id: string;
@@ -40,6 +42,19 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
   lookupPuuid(ref: string): string | undefined {
     const row = this.db.prepare("SELECT puuid FROM chain_peers WHERE ref=?").get(ref) as { puuid?: string } | undefined;
     return row?.puuid;
+  }
+
+  queueAccountHistory(puuid: string): "queued" | "moved" | "in-flight" {
+    const ref = accountRef(puuid);
+    return this.transaction(() => {
+      this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)").run(ref, puuid);
+      const row = this.db.prepare("SELECT id, done FROM jobs WHERE kind='history' AND ref=? AND page=0")
+        .get(ref) as { id: number; done: number } | undefined;
+      if (row && Number(row.done) === 2) return "in-flight";
+      if (row) this.db.prepare("DELETE FROM jobs WHERE id=?").run(row.id);
+      this.enqueue("history", ref, 0);
+      return row ? "moved" : "queued";
+    });
   }
 
   current(): CollectionRun | undefined {
@@ -84,12 +99,12 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
       switch (result.type) {
         case "page": {
           recordCount("job-history");
-          const { repeated, fresh, live } = queueListedGames(
+          const { repeated, fresh } = queueListedGames(
             this.db, COLLECTION_PLATFORM, result.page, this.latestPatch(),
             id => Boolean(this.enqueue("detail", String(id), 0)),
           );
           this.db.prepare("UPDATE run SET repeated_refs=repeated_refs+?").run(repeated);
-          if (result.page.nextPage !== null && (fresh > 0 || live > 0)) {
+          if (result.page.nextPage !== null && fresh > 0) {
             this.enqueue("history", job.ref, result.page.nextPage);
           }
           break;
@@ -197,8 +212,14 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
   }
 
   rates(patch: string): CollectionRates {
-    const rates = readRates(this.db, patch);
-    return { ...rates, championBuilds: readChampionBuildRates(this.db, patch) };
+    if (!this.db.prepare("SELECT 1 FROM sqlite_schema WHERE name='items'").get()) return readRates(this.db, patch);
+    prepareChampionBags(this.db, patch);
+    syncBuildOutcomes(this.db, patch);
+    this.db.exec("BEGIN");
+    try {
+      const rates = readRates(this.db, patch);
+      return { ...rates, championBuilds: readChampionBuildRates(this.db, patch, readBuildOutcomes(this.db, patch)) };
+    } finally { this.db.exec("ROLLBACK"); }
   }
 
   stats(patch: string) {

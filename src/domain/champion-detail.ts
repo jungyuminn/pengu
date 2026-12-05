@@ -32,9 +32,17 @@ export interface ChampionTrioRow {
 }
 
 export interface ChampionItemBuild {
+  recommended?: boolean;
   id: number;
   items: NamedIcon[];
   sample: number;
+  label?: string;
+  options?: NamedIcon[];
+  armorOptions?: NamedIcon[];
+  mrOptions?: NamedIcon[];
+  eligible?: number;
+  pickRate?: number;
+  winRate?: number;
 }
 
 export interface ChampionDetail {

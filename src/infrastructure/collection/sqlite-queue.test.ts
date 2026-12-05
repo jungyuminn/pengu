@@ -99,7 +99,7 @@ describe("collection queue", () => {
     }
   });
 
-  it.skipIf(!sqlite)("skips older-patch details and keeps paging while the live patch is on the page", async () => {
+  it.skipIf(!sqlite)("skips older-patch details and stops paging when live games are already saved", async () => {
     const { dir, json } = await archiveDir();
     await json(["matches", "1.json"], game(1, "16.23.1", ["b", "a"]));
     await json(["matches", "2.json"], game(2, "16.22.1", ["a"]));
@@ -128,10 +128,47 @@ describe("collection queue", () => {
     try {
       const run = store.start("archive", dir, accountRef("b"));
       await collectMatches(source, store, run);
-      expect(opened).toEqual([`${accountRef("b")}:0`, `${accountRef("a")}:0`, `${accountRef("a")}:20`]);
-      expect(details).toEqual([1, 99]);
-      expect(store.stats("16.23").games).toBe(2);
+      expect(opened).toEqual([`${accountRef("b")}:0`, `${accountRef("a")}:0`]);
+      expect(details).toEqual([1]);
+      expect(store.stats("16.23").games).toBe(1);
       expect(store.stats("16.22").games).toBe(0);
+    } finally {
+      store.close();
+    }
+  });
+
+  it.skipIf(!sqlite)("keeps paging while the window has a new live game", async () => {
+    const { dir, json } = await archiveDir();
+    await json(["matches", "1.json"], game(1, "16.23.1", ["b", "a"]));
+    await json(["matches", "50.json"], game(50, "16.23.1", ["a"]));
+    await json(["matches", "99.json"], game(99, "16.23.1", ["a"]));
+    const inner = new ArchiveSource(dir);
+    const pages: Record<string, HistoryPage> = {
+      [`${accountRef("b")}:0`]: { gameIds: [1], nextPage: null, patches: { 1: "16.23" } },
+      [`${accountRef("a")}:0`]: {
+        gameIds: [1, 50], nextPage: 20, patches: { 1: "16.23", 50: "16.23" },
+      },
+      [`${accountRef("a")}:20`]: { gameIds: [99], nextPage: null, patches: { 99: "16.23" } },
+    };
+    const opened: string[] = [];
+    const details: number[] = [];
+    const source: CollectionSource = {
+      history: async (account, page) => {
+        opened.push(`${account}:${page}`);
+        return pages[`${account}:${page}`] ?? null;
+      },
+      detail: async (id) => {
+        details.push(id);
+        return inner.detail(id);
+      },
+    };
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      const run = store.start("archive", dir, accountRef("b"));
+      await collectMatches(source, store, run);
+      expect(opened).toEqual([`${accountRef("b")}:0`, `${accountRef("a")}:0`, `${accountRef("a")}:20`]);
+      expect(details).toEqual([1, 50, 99]);
+      expect(store.stats("16.23").games).toBe(3);
     } finally {
       store.close();
     }
@@ -198,6 +235,32 @@ describe("collection queue", () => {
       expect(store.latestPatch()).toBe("16.24");
       expect(store.stats("16.24").games).toBe(1);
       expect(store.stats("16.23").games).toBe(1);
+    } finally {
+      store.close();
+    }
+  });
+
+  it.skipIf(!sqlite)("puts a new account history in front of the existing queue", async () => {
+    const { dir } = await archiveDir();
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      const run = store.start("archive", dir, accountRef("seed"));
+      expect(store.queueAccountHistory("other")).toBe("queued");
+      expect(store.queueAccountHistory("other")).toBe("moved");
+      expect(store.lookupPuuid(accountRef("other"))).toBe("other");
+      expect(store.next(run)).toMatchObject({ kind: "history", ref: accountRef("other"), page: 0 });
+    } finally {
+      store.close();
+    }
+  });
+
+  it.skipIf(!sqlite)("does not steal a history page that is already in flight", async () => {
+    const { dir } = await archiveDir();
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      const run = store.start("archive", dir, accountRef("seed"));
+      expect(store.next(run)).toMatchObject({ kind: "history", ref: accountRef("seed"), page: 0 });
+      expect(store.queueAccountHistory("seed")).toBe("in-flight");
     } finally {
       store.close();
     }

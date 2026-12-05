@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { MatchSample } from "../../domain/collection-match";
 import type { ChampionBuildRate } from "../../domain/collection-rates";
+import { type ChampionOutcomes } from "./sqlite-build-outcomes";
 import { clusterItemBuildGroups, ITEM_BUILD_MIN_ITEMS, normalizeItemBag } from "../../domain/item-builds";
 
 type MatchRow = { platform?: string; game_id?: number };
@@ -17,12 +18,9 @@ type ItemQuery = { iterate: () => Iterable<ItemRow> };
 type BagGroup = { items: number[]; n: number };
 
 const CHUNK = 2000;
-const TOP_BAGS = 80;
-const BAG_SQL = `SELECT champion, items, holders FROM (
-  SELECT champion, items, holders,
-    ROW_NUMBER() OVER (PARTITION BY champion ORDER BY holders DESC) AS rn
-  FROM rate_champion_bags WHERE patch=?
-) ranked WHERE rn <= ${TOP_BAGS}`;
+// Primary-key order lets us release one champion before reading the next.
+const BAG_SQL = `SELECT champion, items, holders FROM rate_champion_bags
+  WHERE patch=? ORDER BY champion, items`;
 const BAG_TABLES = `
   CREATE TABLE IF NOT EXISTS rate_champion_bags(
     patch TEXT NOT NULL, champion INTEGER NOT NULL, items TEXT NOT NULL, holders INTEGER NOT NULL,
@@ -37,8 +35,9 @@ const ITEM_SQL = `SELECT p.champion AS champion, p.platform AS platform, p.game_
      JOIN players p USING(platform, game_id, participant)
      WHERE i.slot BETWEEN 1 AND 6 AND i.item > 0
      ORDER BY p.platform, p.game_id, p.participant`;
-const NEXT_SQL = `SELECT platform, game_id FROM matches
-     WHERE patch=? AND (platform > ? OR (platform = ? AND game_id > ?))
+const NEXT_SQL = `SELECT platform, game_id FROM matches m
+     WHERE patch=? AND (platform,game_id)>(?,?) AND NOT EXISTS
+       (SELECT 1 FROM rate_bag_done d WHERE (d.platform,d.game_id)=(m.platform,m.game_id))
      ORDER BY platform, game_id
      LIMIT ${CHUNK}`;
 
@@ -57,31 +56,36 @@ export function addMatchBags(db: DatabaseSync, game: MatchSample, patch: string)
   }
 }
 
-export function readChampionBuildRates(db: DatabaseSync, patch: string): ChampionBuildRate[] {
-  if (!Boolean(db.prepare("SELECT 1 FROM sqlite_schema WHERE name='items'").get())) return [];
+export function prepareChampionBags(db: DatabaseSync, patch: string): void {
   ensureBagTables(db);
   backfillBagRates(db, patch);
-  const grouped = new Map<number, BagGroup[]>();
+}
+
+export function readChampionBuildRates(db: DatabaseSync, patch: string, outcomes: ChampionOutcomes): ChampionBuildRate[] {
+  const rows: ChampionBuildRate[] = [];
+  let groups: BagGroup[] = [];
+  let current = 0;
+  const flush = () => {
+    const outcome = outcomes.get(current);
+    if (outcome) for (const build of clusterItemBuildGroups(groups, outcome)) rows.push({ champion: current, ...build });
+    outcomes.delete(current);
+    groups = [];
+  };
   for (const row of db.prepare(BAG_SQL).iterate(patch) as Iterable<BagRow>) {
     const champion = Number(row.champion);
     const holders = Number(row.holders);
     const items = normalizeItemBag((row.items ?? "").split(",").map(Number));
     if (!Number.isInteger(champion) || champion <= 0 || !Number.isInteger(holders) || holders <= 0) continue;
     if (items.length < ITEM_BUILD_MIN_ITEMS) continue;
-    const list = grouped.get(champion) ?? [];
-    list.push({ items, n: holders });
-    grouped.set(champion, list);
-  }
-  const rows: ChampionBuildRate[] = [];
-  for (const [champion, groups] of grouped) {
-    for (const build of clusterItemBuildGroups(groups)) {
-      rows.push({
-        champion,
-        signature: build.signature,
-        items: build.items,
-        holders: build.holders,
-      });
+    if (champion !== current) {
+      flush();
+      current = champion;
     }
+    groups.push({ items, n: holders });
+  }
+  flush();
+  for (const [champion, result] of outcomes) {
+    for (const build of clusterItemBuildGroups([], result)) rows.push({ champion, ...build });
   }
   return rows;
 }
@@ -105,20 +109,18 @@ function backfillBagRates(db: DatabaseSync, patch: string): void {
   const mark = db.prepare("INSERT OR IGNORE INTO rate_bag_done SELECT platform, game_id FROM bag_chunk");
   const clear = db.prepare("DELETE FROM bag_chunk");
   const items = db.prepare(ITEM_SQL) as unknown as ItemQuery;
-  const cursor = db.prepare(
-    "SELECT platform, game_id FROM rate_bag_done ORDER BY platform DESC, game_id DESC LIMIT 1",
-  ).get() as MatchRow | undefined;
-  let platform = String(cursor?.platform ?? "");
-  let gameId = Number(cursor?.game_id ?? 0);
+  let platform = "", gameId = 0;
   for (;;) {
-    const rows = [...next.iterate(patch, platform, platform, gameId)];
+    const rows = [...next.iterate(patch, platform, gameId)];
     if (!rows.length) return;
-    db.exec("BEGIN");
+    db.exec("BEGIN IMMEDIATE");
     try {
       for (const row of rows) {
         if (!row.platform || !Number.isInteger(Number(row.game_id))) continue;
         insert.run(row.platform, Number(row.game_id));
       }
+      db.exec(`DELETE FROM bag_chunk WHERE EXISTS(SELECT 1 FROM rate_bag_done d WHERE
+        (d.platform,d.game_id)=(bag_chunk.platform,bag_chunk.game_id))`);
       bumpBags(db, patch, items.iterate());
       mark.run();
       clear.run();

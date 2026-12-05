@@ -13,6 +13,27 @@ afterEach(async () => {
 });
 
 describe("readChampionBuildRates", () => {
+  it.skipIf(!sqlite)("includes short games and unknowns in the right denominators across retries and late imports", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-outcomes-"));
+    dirs.push(dir);
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      const sample = lcuSample(game(100, 59, [6610,3053])).sample;
+      for (const [i,p] of sample.players.entries()) {
+        if (i >= 5) p.items.fill(null);
+      }
+      store.addMatch(sample, "16.22");
+      const first = store.rates("16.22").championBuilds;
+      expect(first).toHaveLength(1);
+      expect(first![0]).toMatchObject({label:"브루저", holders:5, eligible:10, pickRate:50, winRate:100, items:[]});
+      store.addMatch(lcuSample(game(10,59,[6610,3053,6333,3161,6692])).sample, "16.22");
+      const next = store.rates("16.22").championBuilds!;
+      expect(next[0]).toMatchObject({holders:15,eligible:20,pickRate:75});
+      expect(next[0]!.winRate).toBeCloseTo(100*10/15);
+      expect(next[0]!.items).toHaveLength(5);
+      expect(store.rates("16.22").championBuilds).toEqual(next);
+    } finally { store.close(); }
+  });
   it.skipIf(!sqlite)("clusters AP and AD bags for the same champion at rate time", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "pengu-item-bags-"));
     dirs.push(dir);
@@ -23,7 +44,7 @@ describe("readChampionBuildRates", () => {
       for (const id of [1, 2]) {
         store.complete(store.next(run)!, {
           type: "match",
-          sample: lcuSample(game(id, 55, [3115, 3100, 3089])).sample,
+          sample: lcuSample(game(id, 55, [3115, 3100, 3089, 4645, 3157])).sample,
           patch: "16.22",
           accounts: [],
         });
@@ -31,7 +52,7 @@ describe("readChampionBuildRates", () => {
       for (const id of [3, 4]) {
         store.complete(store.next(run)!, {
           type: "match",
-          sample: lcuSample(game(id, 55, [6672, 3031, 3036])).sample,
+          sample: lcuSample(game(id, 55, [6672, 3031, 3036, 3153, 3124])).sample,
           patch: "16.22",
           accounts: [],
         });
@@ -55,7 +76,7 @@ describe("readChampionBuildRates", () => {
       store.complete(store.next(run)!, { type: "page", page: { gameIds: [1], nextPage: null } });
       store.complete(store.next(run)!, {
         type: "match",
-        sample: lcuSample(game(1, 55, [3115, 3100, 3089])).sample,
+        sample: lcuSample(game(1, 55, [3115, 3100, 3089, 4645, 3157])).sample,
         patch: "16.22",
         accounts: [],
       });
@@ -92,6 +113,8 @@ function game(id: number, champion: number, items: number[]) {
         item0: items[0] ?? 0,
         item1: items[1] ?? 0,
         item2: items[2] ?? 0,
+        item3: items[3] ?? 0,
+        item4: items[4] ?? 0,
       },
     })),
   };

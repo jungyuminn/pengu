@@ -1,4 +1,5 @@
 import { withoutBoots } from "../domain/boots";
+import { mapBuildItems } from "./map-build-items";
 import type { ChampionDetail, NamedIcon } from "../domain/champion-detail";
 import { orderSummonerSpells } from "../domain/summoner-spell";
 import type { GearNameIndex } from "./ports";
@@ -35,10 +36,10 @@ export function mergeItemNames(detail: ChampionDetail, names: GearNameIndex | nu
 
 function namedBuilds(detail: ChampionDetail, names: GearNameIndex | null) {
   return (detail.itemBuilds ?? []).map((build) => {
-    const items = names
-      ? withoutBoots(build.items.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById)))
-      : withoutBoots(build.items);
-    return { ...build, items, id: items.find((item) => item.id === build.id)?.id ?? items[0]?.id ?? build.id };
+    const groups = mapBuildItems(build, items => withoutBoots(names
+      ? items.map(item => translate(item, names.itemById, names.itemByName, names.itemTextById))
+      : items));
+    return { ...build, ...groups, id: groups.items.find(item => item.id === build.id)?.id ?? groups.items[0]?.id ?? build.id };
   });
 }
 

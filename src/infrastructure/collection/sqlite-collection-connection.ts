@@ -42,13 +42,13 @@ const schema = `
 export abstract class SqliteCollectionConnection {
   protected readonly db: DatabaseSync;
 
-  constructor(file: string, options: { migrate?: boolean } = {}) {
+  constructor(file: string, options: { migrate?: boolean; releaseClaims?: boolean } = {}) {
     const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
     if (!sqlite) throw new Error("독립 수집기에는 node:sqlite를 지원하는 Node.js가 필요합니다 (검증 버전 24).");
     this.db = new sqlite.DatabaseSync(file);
     try {
       this.db.exec(
-        "PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-131072; PRAGMA temp_store=MEMORY",
+        "PRAGMA busy_timeout=180000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-131072; PRAGMA temp_store=MEMORY",
       );
       const hasInterval = this.hasColumn("lcu_limit", "interval_ms");
       const hasAccount = this.hasColumn("players", "account_ref");
@@ -72,13 +72,13 @@ export abstract class SqliteCollectionConnection {
         && hasClusters;
       if (ready) {
         this.adoptDefaultInterval();
-        this.releaseClaims();
+        if (options.releaseClaims !== false) this.releaseClaims();
         return;
       }
       if (options.migrate === false) {
         if (!hasRates) throw new Error("지원하지 않는 수집 DB입니다.");
         this.adoptDefaultInterval();
-        this.releaseClaims();
+        if (options.releaseClaims !== false) this.releaseClaims();
         return;
       }
       this.transaction(() => {

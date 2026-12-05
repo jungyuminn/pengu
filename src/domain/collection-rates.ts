@@ -37,6 +37,13 @@ export interface ChampionBuildRate {
   signature: number;
   items: number[];
   holders: number;
+  label?: string;
+  options?: number[];
+  armorOptions?: number[];
+  mrOptions?: number[];
+  eligible?: number;
+  pickRate?: number;
+  winRate?: number;
 }
 
 export interface CollectionRates {

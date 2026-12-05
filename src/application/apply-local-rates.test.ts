@@ -123,6 +123,33 @@ describe("applyLocalRates", () => {
     expect(detail.itemBuilds?.[1]?.items.map((row) => row.id)).toEqual([6672, 3031, 3036]);
   });
 
+  it("lists the extra-win item path first when direction rates exist", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    const detail = applyLocalChampionDetail(sampleDetail(), {
+      ...rates,
+      championBuilds: [
+        { champion: 1, signature: 3115, items: [3115, 3100, 3089], holders: 80, winRate: 50, pickRate: 66.7 },
+        { champion: 1, signature: 6672, items: [6672, 3031, 3036], holders: 40, winRate: 70, pickRate: 33.3 },
+      ],
+    }, snapshot);
+    expect(detail.itemBuilds?.map((row) => row.id)).toEqual([6672, 3115]);
+    expect(detail.coreItems.map((row) => row.id)).toEqual([6672, 3031, 3036]);
+  });
+
+  it("does not bury the majority build under a tiny higher-win pocket", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    snapshot.champions[0]!.winRate = 51.6;
+    const detail = applyLocalChampionDetail(sampleDetail(), {
+      ...rates,
+      championBuilds: [
+        { champion: 1, signature: 6695, items: [6695], holders: 3263, winRate: 53.11, pickRate: 3.03, label: "방관" },
+        { champion: 1, signature: 3078, items: [3078], holders: 12545, winRate: 51.4, pickRate: 11.64, label: "브루저" },
+        { champion: 1, signature: 3031, items: [3031], holders: 49848, winRate: 51.84, pickRate: 46.27, label: "AD 평타" },
+      ],
+    }, snapshot);
+    expect(detail.itemBuilds?.map((row) => row.label)).toEqual(["AD 평타", "방관", "브루저"]);
+  });
+
   it("drops personal skill upgrades from champion-detail tables", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
     const detail = applyLocalChampionDetail(sampleDetail(), {

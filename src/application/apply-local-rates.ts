@@ -1,12 +1,13 @@
 import { isPersonalSkillAugment, type AugmentStat, type StatsSnapshot } from "../domain/augment";
 import type { ChampionAugmentRow, ChampionDetail, ChampionItemBuild, NamedIcon } from "../domain/champion-detail";
 import type { ChampionStat } from "../domain/champion";
-import type { CollectionRates } from "../domain/collection-rates";
+import type { ChampionBuildRate, CollectionRates } from "../domain/collection-rates";
 import { compareGradeThenScore } from "../domain/augment-place";
 import type { Grade } from "../domain/grade";
-import { scoredGrades, scoredGradesByGroups } from "../domain/grade-score";
+import { rawScore, scoredGrades, scoredGradesByGroups } from "../domain/grade-score";
 import { topCoreItems } from "../domain/core-items";
 import { orderSummonerSpells, topSpellPair } from "../domain/summoner-spell";
+import { mapBuildItems } from "./map-build-items";
 
 export function ratePercent(wins: number, n: number): number | null {
   if (n <= 0) return null;
@@ -72,7 +73,7 @@ export function applyLocalChampionDetail(
   const holders = new Map(local.map((row) => [row.augment, row.holders]));
   const matches = new Map(local.map((row) => [row.augment, row.matches]));
   const scored = scoredGradesByGroups(rarityGroups(rows), wins, holders, matches);
-  const cores = localCoreItems(rates, detail.id);
+  const cores = localCoreItems(rates, detail.id, champ?.winRate);
 
   return {
     ...detail,
@@ -92,19 +93,41 @@ export function applyLocalChampionDetail(
   };
 }
 
-function localCoreItems(rates: CollectionRates, champion: number): { items: NamedIcon[]; builds: ChampionItemBuild[] } {
-  const rows = (rates.championBuilds ?? [])
-    .filter((row) => row.champion === champion && row.items.length)
-    .sort((left, right) => right.holders - left.holders || left.signature - right.signature);
+function localCoreItems(rates: CollectionRates, champion: number, championWinRate?: number | null): { items: NamedIcon[]; builds: ChampionItemBuild[] } {
+  const rows = rankChampionBuilds(
+    (rates.championBuilds ?? []).filter((row) => row.champion === champion && (row.items.length || row.winRate != null)),
+    championWinRate,
+  );
   const builds = rows.map((row) => ({
     id: row.signature,
-    items: asItemIcons(row.items),
+    ...mapBuildItems(row, asItemIcons),
+    ...(row.label && { label: row.label }),
+    ...(row.eligible != null && { eligible: row.eligible }),
+    ...(row.pickRate != null && { pickRate: row.pickRate }),
+    ...(row.winRate != null && { winRate: row.winRate }),
     sample: row.holders,
   }));
-  if (builds.length) return { items: builds[0]!.items, builds };
+  if (builds.length) return { items: builds.find(b => b.items.length)?.items ?? [], builds };
+  if (rates.championBuilds !== undefined) return { items: [], builds: [] };
   const fallback = asItemIcons(topCoreItems(rates.championItems ?? [], champion));
   if (!fallback.length) return { items: [], builds: [] };
   return { items: fallback, builds: [{ id: fallback[0]!.id ?? 0, items: fallback, sample: 0 }] };
+}
+
+function rankChampionBuilds(rows: ChampionBuildRate[], championWinRate?: number | null): ChampionBuildRate[] {
+  const ranked = rows.filter((row) => row.winRate != null && row.holders > 0);
+  if (ranked.length === rows.length && ranked.length > 1) {
+    const mean = championWinRate != null && Number.isFinite(championWinRate)
+      ? championWinRate / 100
+      : ranked.reduce((sum, row) => sum + row.winRate! / 100, 0) / ranked.length;
+    return [...rows].sort((left, right) => {
+      const diff =
+        rawScore((right.winRate! / 100) * right.holders, right.holders, mean) -
+        rawScore((left.winRate! / 100) * left.holders, left.holders, mean);
+      return diff !== 0 ? diff : left.signature - right.signature;
+    });
+  }
+  return [...rows].sort((left, right) => right.holders - left.holders || left.signature - right.signature);
 }
 
 function asItemIcons(ids: number[]): NamedIcon[] {
