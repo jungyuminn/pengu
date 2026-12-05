@@ -1,6 +1,6 @@
 import { InvalidSample, positiveId, samplePatch, type MatchSample } from "../domain/collection-match";
 
-export const COLLECT_CONCURRENCY = 2;
+export const COLLECT_CONCURRENCY = 3;
 
 export interface HistoryPage {
   gameIds: number[];
