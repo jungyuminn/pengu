@@ -1,4 +1,5 @@
 import { InvalidSample, samplePatch, type MatchSample, type SamplePlayer } from "../domain/collection-match";
+import { observedRiotId } from "../domain/mmr-aliases";
 
 export function parseMatchSample(raw: unknown): MatchSample {
   if (!raw || typeof raw !== "object") throw new InvalidSample("game-shape");
@@ -19,12 +20,14 @@ export function parseMatchSample(raw: unknown): MatchSample {
 function parsePlayer(raw: unknown): SamplePlayer {
   if (!raw || typeof raw !== "object") throw new InvalidSample("participant");
   const row = raw as Record<string, unknown>;
+  const riotId = observedRiotId(row.riotId);
   return {
     participantId: Number(row.participantId),
     teamId: Number(row.teamId),
     championId: Number(row.championId),
     win: row.win === true,
     account: typeof row.account === "string" && row.account ? row.account : null,
+    ...(riotId ? { riotId } : {}),
     augments: slotList(row.augments, 6, "augment-slot"),
     items: slotList(row.items, 7, "item-slot"),
     spells: slotList(row.spells, 2, "spell-slot"),

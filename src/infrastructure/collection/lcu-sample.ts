@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
-import { InvalidSample, type MatchSample } from "../../domain/collection-match";
+import { InvalidSample, type MatchSample, type SamplePlayer } from "../../domain/collection-match";
+import { observedRiotId } from "../../domain/mmr-aliases";
 import { augmentSlotsOf, itemSlotsOf, spellSlotsOf, type LcuGame } from "../lcu/match-mapper";
 
 export function accountRef(puuid: string): string {
@@ -15,14 +16,15 @@ export function lcuSample(raw: unknown, owner?: string) {
     throw new InvalidSample("identities");
   }
   const accounts = new Set<string>();
-  const byParticipant = new Map<number, string>();
+  const byParticipant = new Map<number, Pick<SamplePlayer, "account" | "riotId">>();
   for (const identity of game.participantIdentities ?? []) {
     const puuid = identity?.player?.puuid;
-    const participantId = identity.participantId;
+    const participantId = identity?.participantId;
     if (typeof puuid === "string" && puuid.trim() && typeof participantId === "number" && ids.has(participantId)) {
       const ref = accountRef(puuid.trim());
       accounts.add(ref);
-      byParticipant.set(participantId, ref);
+      const riotId = observedRiotId(identity.player);
+      byParticipant.set(participantId, riotId ? { account: ref, riotId } : { account: ref });
     }
   }
   if (owner && !accounts.has(owner)) throw new InvalidSample("owner-unverified");
@@ -44,7 +46,7 @@ export function lcuSample(raw: unknown, owner?: string) {
         teamId: row.teamId ?? 0,
         championId: row.championId ?? 0,
         win: win === true || win === "win",
-        account: byParticipant.get(row.participantId ?? 0) ?? null,
+        ...(byParticipant.get(row.participantId ?? 0) ?? { account: null }),
         augments: slots.map(value => value == null || value === 0 ? null : value),
         items: itemSlotsOf(stats).map(value => {
           const id = Number(value);

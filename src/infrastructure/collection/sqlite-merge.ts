@@ -1,6 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { MAYHEM_QUEUE_ID } from "../../domain/mayhem";
 import type { MatchSample, SamplePlayer } from "../../domain/collection-match";
+import { importMmrAliases } from "./mmr-aliases";
 import { addMatchRates } from "./sqlite-rates";
 
 export interface MatchImportResult {
@@ -42,6 +43,7 @@ export function importNewMatches(dest: DatabaseSync, sourceFile: string): MatchI
       for (const row of rows) {
         addMatchRates(dest, loadSample(dest, row.platform, Number(row.game_id), row.version), row.patch);
       }
+      importMmrAliases(dest);
       dest.exec("DROP TABLE incoming");
       dest.exec("COMMIT");
       return { added, skipped: sourceGames - added };

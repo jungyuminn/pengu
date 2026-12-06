@@ -11,7 +11,10 @@
     "collector": "tsc && node dist/collector/index.js",
     "stats:deploy": "npx wrangler pages deploy published --project-name pengu-stats --commit-dirty=true",
     "site:build": "node scripts/build-site.js",
-    "site:deploy": "npm run site:build && npx wrangler pages deploy site/dist --project-name pengu-site --commit-dirty=true",
+    "mmr:refresh": "tsc && node --max-old-space-size=3072 dist/collector/mmr.js",
+    "mmr:resolver": "tsc && node dist/collector/mmr-resolver.js",
+    "mmr:deploy": "npm run mmr:refresh && npm run site:deploy",
+    "site:deploy": "node scripts/build-site.js --release && cd site && npx wrangler pages deploy dist --project-name pengu-site --commit-dirty=true && node ../scripts/activate-mmr-generation.js",
     "typecheck": "tsc --noEmit"
   },
   "engines": {
