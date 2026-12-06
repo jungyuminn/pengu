@@ -1,3 +1,6 @@
+import { t } from "./copy.js";
+import { localeTag } from "./locale.js";
+
 const CLIENT_MAJOR_MIN = 15;
 const CLIENT_MAJOR_MAX = 19;
 const CHOSEONG = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
@@ -18,17 +21,17 @@ const SAMPLE_COUNT_DISPLAY_SCALE = 10;
 
 export function gamesAmount(games: number | null | undefined): string {
   if (games == null || !Number.isFinite(games) || games < 0) return "";
-  return (Math.trunc(games) * SAMPLE_COUNT_DISPLAY_SCALE).toLocaleString("ko-KR");
+  return (Math.trunc(games) * SAMPLE_COUNT_DISPLAY_SCALE).toLocaleString(localeTag());
 }
 
 export function sampleCountLabel(games: number | null | undefined): string {
   const amount = gamesAmount(games);
-  return amount ? `${amount}건` : "";
+  return amount ? `${amount}${t("format.count")}` : "";
 }
 
 export function appearancesLabel(n: number | null | undefined): string {
   if (n == null || !Number.isFinite(n) || n < 0) return "";
-  return Math.trunc(n).toLocaleString("ko-KR");
+  return Math.trunc(n).toLocaleString(localeTag());
 }
 
 export function inferredSample(
@@ -56,7 +59,7 @@ export function syncedLabel(syncedAt: string): string {
     hourCycle: "h23",
   }).formatToParts(at);
   const pick = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "";
-  return `${pick("year")}.${pick("month")}.${pick("day")} ${pick("hour")}:${pick("minute")} 기준`;
+  return `${pick("year")}.${pick("month")}.${pick("day")} ${pick("hour")}:${pick("minute")} ${t("format.asOf")}`;
 }
 
 export function statsHeadline(patch: string, games: number | null | undefined): {
@@ -67,7 +70,7 @@ export function statsHeadline(patch: string, games: number | null | undefined): 
   const p = patchLabel(patch);
   return {
     count: n || "—",
-    note: p ? `패치 ${p}` : "",
+    note: p ? t("format.patch", { n: p }) : "",
   };
 }
 

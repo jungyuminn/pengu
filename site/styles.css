@@ -48,7 +48,8 @@
   padding-bottom: 48px;
 }
 
-.live[hidden] {
+.live[hidden],
+.panel[hidden] {
   display: none;
 }
 
@@ -81,6 +82,11 @@
   overflow: hidden;
 }
 
+.live-board[hidden],
+#champView[hidden] {
+  display: none;
+}
+
 .live-list {
   display: flex;
   flex-direction: column;
@@ -89,6 +95,12 @@
   min-height: 100%;
   overflow: hidden;
   padding: 12px;
+}
+
+.board.champ-board {
+  height: auto;
+  max-height: none;
+  overflow: visible;
 }
 
 .live-board .detail-pane {
@@ -296,6 +308,10 @@
     max-height: min(560px, 68vh);
   }
 
+  .board.champ-board {
+    max-height: none;
+  }
+
   .live-board {
     max-height: none;
   }
@@ -326,7 +342,12 @@
   .champ-row:hover,
   .champ-row:active,
   .champ-row.active,
-  .champ-row.is-bounce {
+  .champ-row.is-bounce,
+  .grade-chip,
+  .grade-chip:hover,
+  .grade-chip:active,
+  .grade-chip.active,
+  .grade-chip.is-bounce {
     transform: none;
     transition: none;
     animation: none;

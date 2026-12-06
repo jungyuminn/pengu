@@ -1,4 +1,5 @@
 import { augmentNumericId, lookupText } from "./augment-texts.js";
+import { t } from "./copy.js";
 import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttr, wrTone } from "./format.js";
 import { emptyItemCatalog, itemLabel, itemTip, type ItemCatalog } from "./items.js";
 import {
@@ -16,15 +17,19 @@ import { gradeMark } from "./view.js";
 export interface DetailTips {
   items?: ItemCatalog;
   augments?: Map<number, string>;
+  augmentNames?: Map<number, string>;
+  name?: string;
   sample?: number | null;
   games?: number | null;
 }
 
-const COLUMNS = [
-  ["silver", "실버"],
-  ["gold", "골드"],
-  ["prismatic", "프리즘"],
-] as const;
+function rarityColumns(): [string, string][] {
+  return [
+    ["silver", t("rarity.silver")],
+    ["gold", t("rarity.gold")],
+    ["prismatic", t("rarity.prismatic")],
+  ];
+}
 
 function img(url: string | null, name: string, size: number): string {
   if (!url) return "";
@@ -66,34 +71,41 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): strin
   }).join("");
   const list = rows.map((build) => {
     const title = build.label || (many
-      ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || "코어 아이템"
-      : "코어 아이템");
+      ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || t("detail.core")
+      : t("detail.core"));
     const rates = build.pickRate != null && build.winRate != null
-      ? `<span class="build-rates"><span>승률 <b class="wr-${wrTone(build.winRate)}">${pct(build.winRate, 2)}</b></span><span>픽률 ${pct(build.pickRate, 2)}</span></span>`
+      ? `<span class="build-rates"><span>${t("detail.winRate")} <b class="wr-${wrTone(build.winRate)}">${pct(build.winRate, 2)}</b></span><span>${t("detail.pickRate")} ${pct(build.pickRate, 2)}</span></span>`
       : "";
     const body = build.items.length
       ? `<div class="build-items">${cards(build.items)}</div>`
-      : `<p class="build-empty">관측된 5~6템 조합 없음</p>`;
+      : `<p class="build-empty">${t("detail.noCombo")}</p>`;
     return `<article class="build-block"><header class="build-head"><span class="build-label">${escapeHtml(title)}</span>${rates}</header>${body}</article>`;
   }).join("");
-  return `<section class="section"><h3>아이템 빌드</h3><div class="build-panel">${list}</div></section>`;
+  return `<section class="section"><h3>${t("detail.build")}</h3><div class="build-panel">${list}</div></section>`;
 }
 
-function augmentRow(row: SiteChampionAugment, texts: Map<number, string>, patch: string): string {
+function augmentRow(
+  row: SiteChampionAugment,
+  texts: Map<number, string>,
+  names: Map<number, string>,
+  patch: string,
+): string {
   const description = lookupText(augmentNumericId(row), row.description, texts);
+  const id = augmentNumericId(row);
+  const name = (id != null ? names.get(id) : undefined) || row.name;
   return `<div class="aug-row"${tipAttr(description)}>
-    ${img(remoteIcon(row.iconUrl, patch), row.name, 32)}
-    <span class="name">${escapeHtml(row.name)}</span>
-    <span class="rates"><span>승률 ${pct(row.winRate)}</span><span>픽률 ${pct(row.pickRate, 2)}</span></span>
+    ${img(remoteIcon(row.iconUrl, patch), name, 32)}
+    <span class="name">${escapeHtml(name)}</span>
+    <span class="rates"><span>${t("detail.win")} ${pct(row.winRate)}</span><span>${t("detail.pick")} ${pct(row.pickRate, 2)}</span></span>
     ${gradeMark(row.grade)}
   </div>`;
 }
 
-function augmentSections(detail: SiteDetail, texts: Map<number, string>, patch: string): string {
+function augmentSections(detail: SiteDetail, texts: Map<number, string>, names: Map<number, string>, patch: string): string {
   if (!detail.augments.length) return "";
-  return `<section class="section"><div class="rarity-grid">${COLUMNS.map(([rarity, title]) => {
+  return `<section class="section"><div class="rarity-grid">${rarityColumns().map(([rarity, title]) => {
     const rows = detail.augments.filter((row) => row.rarity === rarity).slice(0, 10);
-    const body = rows.length ? rows.map((row) => augmentRow(row, texts, patch)).join("") : `<p class="empty">-</p>`;
+    const body = rows.length ? rows.map((row) => augmentRow(row, texts, names, patch)).join("") : `<p class="empty">-</p>`;
     return `<div class="rarity-col ${rarity}"><h3>${title}</h3><div class="aug-list">${body}</div></div>`;
   }).join("")}</div></section>`;
 }
@@ -118,24 +130,25 @@ export function championDetail(
   const spells = detail.summoners
     .map((item) => img(spellSrc(item, patch), item.name || String(item.id ?? ""), 28))
     .join("");
+  const name = tips.name || detail.name;
   return `<article class="detail-card${enter ? " detail-enter" : ""}">
     <header class="hero">
       <span class="hero-portrait">
-        ${img(championIconUrl(detail, patch), detail.name, 64)}
+        ${img(championIconUrl(detail, patch), name, 64)}
         ${gradeMark(detail.grade)}
       </span>
       <div>
-        <h2>${escapeHtml(detail.name)}</h2>
+        <h2>${escapeHtml(name)}</h2>
         <div class="hero-meta">${skillOrder(detail, patch)}${spells ? `<span class="hero-spells">${spells}</span>` : ""}</div>
       </div>
     </header>
     <dl class="stats">
-      <div class="stat"><dt>순위</dt><dd>${rank == null ? "-" : `${rank}위`}</dd></div>
-      <div class="stat"><dt>승률</dt><dd>${pct(detail.winRate)}</dd></div>
-      <div class="stat"><dt>픽률</dt><dd>${pct(detail.pickRate, 2)}</dd></div>
-      <div class="stat"><dt>표본</dt><dd>${pickSample(detail, tips)}</dd></div>
+      <div class="stat"><dt>${t("detail.rank")}</dt><dd>${rank == null ? "-" : t("detail.rankValue", { n: rank })}</dd></div>
+      <div class="stat"><dt>${t("detail.win")}</dt><dd>${pct(detail.winRate)}</dd></div>
+      <div class="stat"><dt>${t("detail.pick")}</dt><dd>${pct(detail.pickRate, 2)}</dd></div>
+      <div class="stat"><dt>${t("detail.sample")}</dt><dd>${pickSample(detail, tips)}</dd></div>
     </dl>
-    ${augmentSections(detail, tips.augments ?? new Map(), patch)}
+    ${augmentSections(detail, tips.augments ?? new Map(), tips.augmentNames ?? new Map(), patch)}
     ${coreItems(detail, patch, tips.items ?? emptyItemCatalog())}
   </article>`;
 }

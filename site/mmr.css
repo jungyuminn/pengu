@@ -1,0 +1,244 @@
+.mmr-panel {
+  padding-bottom: 48px;
+}
+
+.mmr-season {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.mmr-season select {
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.mmr-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.mmr-card {
+  min-width: 0;
+  padding: clamp(16px, 3vw, 28px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.mmr-card h3,
+.mmr-card h4,
+.mmr-card dl,
+.mmr-card dd {
+  margin: 0;
+}
+
+.mmr-card h3 {
+  font-size: 20px;
+}
+
+.mmr-eyebrow,
+.mmr-meta,
+.mmr-note,
+.mmr-metrics dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mmr-eyebrow {
+  margin: 0 0 4px;
+  font-weight: 700;
+}
+
+.mmr-note {
+  margin: 8px 0 0;
+}
+
+.mmr-card label {
+  font-weight: 700;
+}
+
+.mmr-fields {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.mmr-fields input,
+.mmr-card button {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.mmr-fields input {
+  flex: 1;
+  min-width: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 16px;
+}
+
+.mmr-card button {
+  background: var(--surface-hover);
+  color: var(--text);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.mmr-fields button {
+  padding-inline: 22px;
+  border-color: transparent;
+  background: color-mix(in srgb, var(--accent) 80%, #000);
+  color: #fff;
+}
+
+.mmr-card :is(input, button):focus-visible,
+.mmr-season select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.mmr-meta,
+#mmrStatus {
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.mmr-meta:empty,
+#mmrStatus:empty,
+.mmr-panel [hidden] {
+  display: none;
+}
+
+.mmr-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+#mmrRetry {
+  margin-top: 8px;
+}
+
+.mmr-result {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-strong);
+}
+
+.mmr-result h4 {
+  overflow-wrap: anywhere;
+  font-size: 18px;
+}
+
+.mmr-result .mmr-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(125px, 100%), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.mmr-metrics dd {
+  color: var(--text);
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.mmr-metrics dd,
+.mmr-legend dd {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.mmr-card .mmr-legend,
+.mmr-card .mmr-eyebrow:not(:first-child) {
+  margin-top: 20px;
+}
+
+.mmr-ladder {
+  max-height: min(70vh, 740px);
+  margin: 12px 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.mmr-ladder li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  gap: 2px 10px;
+  padding: 7px 4px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.mmr-ladder-rank {
+  grid-row: 1 / span 2;
+  color: var(--soft);
+  font-weight: 700;
+}
+
+.mmr-ladder-score {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.mmr-ladder button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mmr-ladder-anon {
+  color: var(--muted);
+}
+
+.mmr-ladder-empty {
+  display: block;
+  padding: 12px 4px;
+  color: var(--muted);
+}
+
+.mmr-legend div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mmr-legend dd {
+  color: var(--soft);
+}
+
+.mmr-current {
+  border-radius: 6px;
+  background: var(--surface-hover);
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .mmr-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

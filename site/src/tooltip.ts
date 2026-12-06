@@ -25,7 +25,7 @@ function onOver(event: PointerEvent): void {
   if (!text) return;
   window.clearTimeout(hideTimer);
   activeHost = host;
-  tip.textContent = text;
+  fillTip(host.getAttribute("data-tip-title"), text);
   placeTip(event);
   if (tip.classList.contains("open")) return;
   if (prefersReducedMotion()) {
@@ -46,6 +46,18 @@ function onOut(event: PointerEvent): void {
   const host = hostOf(event.target);
   if (!host || host.contains(event.relatedTarget as Node | null)) return;
   hideTip();
+}
+
+function fillTip(title: string | null, text: string): void {
+  tip.replaceChildren();
+  if (title) {
+    const name = document.createElement("strong");
+    name.textContent = title;
+    tip.append(name);
+  }
+  const body = document.createElement("span");
+  body.textContent = text;
+  tip.append(body);
 }
 
 function hideTip(): void {

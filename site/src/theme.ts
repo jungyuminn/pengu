@@ -1,13 +1,16 @@
+import { t } from "./copy.js";
+import { onLocaleChange } from "./locale.js";
+
 const KEY = "pengu-theme";
 
 export type Theme = "dark" | "light";
 export type ThemePreference = Theme | "system";
 
-const LABELS: Record<ThemePreference, string> = {
-  light: "라이트 모드",
-  dark: "다크 모드",
-  system: "시스템 설정",
-};
+function preferenceLabel(preference: ThemePreference): string {
+  if (preference === "light") return t("theme.light");
+  if (preference === "dark") return t("theme.dark");
+  return t("theme.system");
+}
 
 export function asThemePreference(value: unknown): ThemePreference {
   return value === "light" || value === "dark" || value === "system" ? value : "dark";
@@ -71,6 +74,7 @@ export function bindTheme(): void {
   });
   applyTheme(currentPreference());
   syncMenu(currentPreference());
+  onLocaleChange(() => syncMenu(currentPreference()));
 }
 
 function applyTheme(preference: ThemePreference): void {
@@ -93,7 +97,7 @@ function setOpen(open: boolean): void {
 function syncMenu(preference: ThemePreference): void {
   const toggle = document.querySelector("#themeToggle");
   if (toggle instanceof HTMLButtonElement) {
-    toggle.setAttribute("aria-label", LABELS[preference]);
+    toggle.setAttribute("aria-label", preferenceLabel(preference));
   }
   document.querySelectorAll("[data-theme-pref]").forEach((item) => {
     if (!(item instanceof HTMLElement)) return;

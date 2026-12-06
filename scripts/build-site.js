@@ -12,17 +12,24 @@ const tsc = spawnSync("npx", ["tsc", "-p", "site/tsconfig.json"], {
   shell: true,
   cwd: root,
 });
-if (tsc.status) process.exit(tsc.status);
+if (tsc.status !== 0) process.exit(tsc.status ?? 1);
 
 for (const name of [
   "index.html",
   "chrome.css",
   "styles.css",
   "board.css",
+  "mmr.css",
   "overlay-demo.css",
   "overlay-demo-motion.css",
   "theme-boot.js",
+  "locale-boot.js",
   "_headers",
+  "_routes.json",
+  "riot.txt",
+  "legal.css",
+  "privacy.html",
+  "terms.html",
 ]) {
   fs.copyFileSync(path.join(root, "site", name), path.join(dist, name));
 }
@@ -42,3 +49,5 @@ if (!fs.existsSync(descriptions)) {
 if (fs.existsSync(descriptions)) {
   fs.copyFileSync(descriptions, path.join(dist, "augment-descriptions.json"));
 }
+require("./copy-site-mmr")(dist, process.argv.includes("--release"));
+fs.copyFileSync(path.join(root, "scripts", "mmr-worker.mjs"), path.join(dist, "_worker.js"));

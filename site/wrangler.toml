@@ -1,0 +1,8 @@
+name = "pengu-site"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "MMR_DB"
+database_name = "pengu-mmr-lookup"
+database_id = "ffd37cbf-cb2f-4a7f-b524-7e8820964111"

@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <script src="./theme-boot.js"></script>
+    <script src="./locale-boot.js"></script>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; img-src 'self' https://raw.communitydragon.org https://cdn.communitydragon.org https://ddragon.leagueoflegends.com; style-src 'self' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; connect-src 'self' https://pengu-stats.pages.dev https://ddragon.leagueoflegends.com; script-src 'self';"
     />
-    <title>펭구지지</title>
+    <title data-i18n="meta.title">펭구지지</title>
     <link rel="icon" href="./pengu.png" type="image/png" />
     <link rel="preload" href="./brand-logo.gif" as="image" />
     <meta name="description" content="펭구지지 — 한국 서버 증강 칼바람 통계와 오버레이." />
@@ -26,19 +27,82 @@
     <link rel="stylesheet" href="./chrome.css" />
     <link rel="stylesheet" href="./styles.css" />
     <link rel="stylesheet" href="./board.css" />
+    <link rel="stylesheet" href="./mmr.css" />
     <link rel="stylesheet" href="./overlay-demo.css" />
     <link rel="stylesheet" href="./overlay-demo-motion.css" />
   </head>
-  <body data-page="home">
+  <body data-page="stats">
     <header class="top">
       <div class="top-inner">
-        <a class="brand" href="./">
-          <span class="brand-mark">
-            <img class="brand-still" src="./brand-logo.png" alt="펭구지지" width="160" height="32" />
-            <img class="brand-live" data-src="./brand-logo.gif" alt="" width="160" height="32" />
-          </span>
-        </a>
+        <div class="top-start">
+          <a class="brand" href="./">
+            <span class="brand-mark">
+              <img class="brand-still" src="./brand-logo.png" alt="펭구지지" width="160" height="32" />
+              <img class="brand-live" data-src="./brand-logo.gif" alt="" width="160" height="32" />
+            </span>
+          </a>
+          <nav class="modes" data-i18n-aria="nav.modes" aria-label="게임 모드">
+            <div class="mode-wrap" id="modeMenu">
+              <a class="mode is-on" href="#stats" id="modeToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="modeOptions">
+                <span class="mode-lead" data-i18n="mode.lead">무작위 총력전: </span><span data-i18n="mode.mayhem">아수라장</span>
+              </a>
+              <div class="mode-pop" id="modeOptions" role="menu">
+                <a class="mode-item is-on" role="menuitem" href="#stats" data-page="stats" aria-checked="true">
+                  <span data-i18n="nav.stats">통계</span>
+                  <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+                <a class="mode-item" role="menuitem" href="#champions" data-page="champions" aria-checked="false">
+                  <span data-i18n="nav.champions">챔피언</span>
+                  <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+                <a class="mode-item" role="menuitem" href="#augments" data-page="augments" aria-checked="false">
+                  <span data-i18n="nav.augments">증강</span>
+                  <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+                <a class="mode-item" role="menuitemradio" href="#mmr" data-page="mmr" aria-checked="false">
+                  <span data-i18n="nav.mmr">MMR</span>
+                  <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                    <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+            <button type="button" class="mode" data-mode="arena" aria-haspopup="dialog" aria-controls="modeSoon">
+              <span data-i18n="mode.arena">아레나</span>
+            </button>
+          </nav>
+        </div>
         <div class="top-actions">
+          <div class="theme-menu lang-menu" id="langMenu">
+            <button type="button" class="theme" id="langToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="langOptions" data-i18n-aria="lang.label" aria-label="언어">
+              <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <path
+                  fill="currentColor"
+                  d="M8 1.25a6.75 6.75 0 1 0 0 13.5A6.75 6.75 0 0 0 8 1.25Zm0 1.5c.55 0 1.55 1.7 1.9 4.5H6.1C6.45 4.45 7.45 2.75 8 2.75Zm-2.2 6h4.4c-.35 2.8-1.35 4.5-2.2 4.5s-1.85-1.7-2.2-4.5Zm5.55 0h2.48A5.24 5.24 0 0 1 12.2 12.4 8.4 8.4 0 0 1 11.35 8.75ZM12.2 3.6a5.24 5.24 0 0 1 1.63 3.65h-2.48c.2-1.4.55-2.5 1.05-3.65ZM3.8 3.6c.5 1.15.85 2.25 1.05 3.65H2.37A5.24 5.24 0 0 1 3.8 3.6Zm0 8.8A5.24 5.24 0 0 1 2.37 8.75h2.48A8.4 8.4 0 0 1 3.8 12.4Z"
+                />
+              </svg>
+            </button>
+            <div class="theme-pop" id="langOptions" role="menu" aria-hidden="true">
+              <button type="button" role="menuitemradio" data-locale="ko" aria-checked="true">
+                <span data-i18n="lang.ko">한국어</span>
+                <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                  <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+              <button type="button" role="menuitemradio" data-locale="en" aria-checked="false">
+                <span data-i18n="lang.en">English</span>
+                <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+                  <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </button>
+            </div>
+          </div>
           <div class="theme-menu" id="themeMenu">
             <button type="button" class="theme" id="themeToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="themeOptions" aria-label="테마">
               <svg class="icon-moon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
@@ -57,19 +121,19 @@
             </button>
             <div class="theme-pop" id="themeOptions" role="menu" aria-hidden="true">
               <button type="button" role="menuitemradio" data-theme-pref="light" aria-checked="false">
-                라이트 모드
+                <span data-i18n="theme.light">라이트 모드</span>
                 <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                   <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </button>
               <button type="button" role="menuitemradio" data-theme-pref="dark" aria-checked="false">
-                다크 모드
+                <span data-i18n="theme.dark">다크 모드</span>
                 <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                   <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
               </button>
               <button type="button" role="menuitemradio" data-theme-pref="system" aria-checked="false">
-                시스템 설정
+                <span data-i18n="theme.system">시스템 설정</span>
                 <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                   <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                 </svg>
@@ -88,10 +152,10 @@
           </div>
           <div class="stage-inner">
           <div class="stage-copy">
-            <p class="kicker">무작위 총력전: 아수라장</p>
+            <p class="kicker" data-i18n="kicker">무작위 총력전: 아수라장</p>
             <h1 class="headline">
-              <span class="region">한국서버</span>
-              <span id="count" class="count">—</span><span class="unit">건의 데이터</span>
+              <span class="region" data-i18n="region">한국서버</span>
+              <span id="count" class="count"></span><span class="unit" data-i18n="unit.data">건의 데이터</span>
             </h1>
             <p id="synced" class="synced"></p>
             <div class="downloads">
@@ -104,7 +168,7 @@
                     />
                     <path fill="currentColor" d="M3.2 11a.7.7 0 0 1 .7.7v.7h8.2v-.7a.7.7 0 0 1 1.4 0v1.4a.7.7 0 0 1-.7.7H3.2a.7.7 0 0 1-.7-.7v-1.4a.7.7 0 0 1 .7-.7Z" />
                   </svg>
-                  오버레이 다운로드
+                  <span data-i18n="download.overlay">오버레이 다운로드</span>
                 </a>
                 <a id="downloadMac" class="download is-off" aria-disabled="true" hidden>
                   <svg class="download-mark" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
@@ -114,52 +178,52 @@
                     />
                     <path fill="currentColor" d="M3.2 11a.7.7 0 0 1 .7.7v.7h8.2v-.7a.7.7 0 0 1 1.4 0v1.4a.7.7 0 0 1-.7.7H3.2a.7.7 0 0 1-.7-.7v-1.4a.7.7 0 0 1 .7-.7Z" />
                   </svg>
-                  오버레이 다운로드
+                  <span data-i18n="download.overlay">오버레이 다운로드</span>
                 </a>
               </div>
               <div class="overlay-demo" aria-hidden="true">
                 <div class="pengu-demo">
                   <div class="pengu-demo-captions">
-                    <p class="pengu-demo-caption pengu-demo-cap-1">증강 고를 때 등급이 바로 떠요</p>
-                    <p class="pengu-demo-caption pengu-demo-cap-2">챔피언 고르면 스펠이 자동으로 맞춰져요</p>
-                    <p class="pengu-demo-caption pengu-demo-cap-3">코어 템이 바로 보여요</p>
+                    <p class="pengu-demo-caption pengu-demo-cap-1" data-i18n="demo.cap1">증강 고를 때 등급이 바로 떠요</p>
+                    <p class="pengu-demo-caption pengu-demo-cap-2" data-i18n="demo.cap2">챔피언 고르면 스펠이 자동으로 맞춰져요</p>
+                    <p class="pengu-demo-caption pengu-demo-cap-3" data-i18n="demo.cap3">코어 템이 바로 보여요</p>
                   </div>
                   <div class="pengu-demo-hud">
                     <div class="pengu-demo-augments">
                       <div class="pengu-demo-chip pengu-demo-c1">
                         <span class="tier-mark t1 pengu-demo-stamp pengu-demo-s1"><span>S</span></span>
                         <span class="pengu-demo-copy">
-                          <span class="name">기본으로 돌아가기</span>
-                          <span class="advice">성능과 인기가 모두 좋아요</span>
+                          <span class="name" data-i18n="demo.name1">기본으로 돌아가기</span>
+                          <span class="advice" data-i18n="demo.advice1">성능과 인기가 모두 좋아요</span>
                         </span>
                       </div>
                       <div class="pengu-demo-chip pengu-demo-c2">
                         <span class="tier-mark t2 pengu-demo-stamp pengu-demo-s2"><span>A</span></span>
                         <span class="pengu-demo-copy">
-                          <span class="name">마법공학 영혼</span>
-                          <span class="advice">안정적으로 자주 골라요</span>
+                          <span class="name" data-i18n="demo.name2">마법공학 영혼</span>
+                          <span class="advice" data-i18n="demo.advice2">안정적으로 자주 골라요</span>
                         </span>
                       </div>
                       <div class="pengu-demo-chip pengu-demo-c3">
                         <span class="tier-mark t3 pengu-demo-stamp pengu-demo-s3"><span>B</span></span>
                         <span class="pengu-demo-copy">
-                          <span class="name">거인의 힘</span>
-                          <span class="advice">상황에 따라 선택해요</span>
+                          <span class="name" data-i18n="demo.name3">거인의 힘</span>
+                          <span class="advice" data-i18n="demo.advice3">상황에 따라 선택해요</span>
                         </span>
                       </div>
                     </div>
                     <div class="pengu-demo-spells">
-                      <span class="pengu-demo-label">스펠</span>
+                      <span class="pengu-demo-label" data-i18n="demo.spell">스펠</span>
                       <span class="pengu-demo-spell pengu-demo-flash">
                         <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/SummonerFlash.png" alt="" width="36" height="36" />
                       </span>
                       <span class="pengu-demo-spell pengu-demo-mark">
                         <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/spell/SummonerSnowball.png" alt="" width="36" height="36" />
                       </span>
-                      <span class="pengu-demo-auto">자동</span>
+                      <span class="pengu-demo-auto" data-i18n="demo.auto">자동</span>
                     </div>
                     <div class="pengu-demo-items">
-                      <span class="pengu-demo-label">코어</span>
+                      <span class="pengu-demo-label" data-i18n="demo.core">코어</span>
                       <span class="pengu-demo-item pengu-demo-i1">
                         <img src="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3100.png" alt="" width="36" height="36" />
                         <span class="pengu-demo-check pengu-demo-k1" aria-hidden="true">
@@ -195,15 +259,23 @@
         <p id="status" class="status" role="status"></p>
       </section>
 
-      <section class="panel live" id="tiers" aria-label="챔피언">
+      <section class="panel live" id="tiers" data-i18n-aria="aria.champions" aria-label="챔피언">
+        <div id="champView" hidden>
+          <div class="section-head">
+            <h2 data-i18n="head.championTier">챔피언 티어</h2>
+          </div>
+          <div class="board champ-board">
+            <div id="champBoard" class="grade-board"></div>
+          </div>
+        </div>
         <div class="board live-board">
           <div class="live-list">
-            <input id="championSearch" type="search" placeholder="챔피언 검색" autocomplete="off" />
+            <input id="championSearch" type="search" data-i18n-placeholder="search.champion" placeholder="챔피언 검색" autocomplete="off" />
             <div class="list-wrap">
               <div class="list-head">
                 <span class="rank">#</span>
-                <span class="champ-col">챔피언</span>
-                <span class="tier-col">티어</span>
+                <span class="champ-col" data-i18n="col.champion">챔피언</span>
+                <span class="tier-col" data-i18n="col.tier">티어</span>
               </div>
               <ol id="tierList"></ol>
             </div>
@@ -212,24 +284,81 @@
         </div>
       </section>
 
+      <section class="panel mmr-panel" id="mmr" hidden aria-labelledby="mmrTitle">
+        <div class="section-head">
+          <h2 id="mmrTitle">시즌3 아수라장 MMR 조회</h2>
+          <label class="mmr-season"><span data-i18n="mmr.season">시즌</span>
+            <select id="mmrSeason">
+              <option value="3" selected data-i18n="mmr.season.3">시즌3 (26.21부터)</option>
+              <option value="2" data-i18n="mmr.season.2">시즌2 (26.12–26.20)</option>
+              <option value="1" data-i18n="mmr.season.1">시즌1 (26.3–26.11)</option>
+              <option value="0" data-i18n="mmr.season.0">프리시즌 (출시–26.2)</option>
+            </select>
+          </label>
+        </div>
+        <div class="mmr-layout">
+          <div class="mmr-card">
+            <form id="mmrForm" role="search" data-i18n-aria="mmr.form" aria-label="한국 서버 Riot ID 조회" novalidate>
+              <label for="mmrId">Riot ID</label>
+              <div class="mmr-fields">
+                <input id="mmrId" type="search" required aria-describedby="mmrHint" data-i18n-placeholder="mmr.placeholder" placeholder="게임 이름#태그"
+                  autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
+                <button type="submit" data-i18n="mmr.search">조회</button>
+              </div>
+              <p class="mmr-note" id="mmrHint" data-i18n="mmr.hint">게임 이름과 태그를 함께 입력해 주세요. 예: 펭구#KR1</p>
+            </form>
+            <p class="mmr-meta" id="mmrMeta"></p>
+            <p id="mmrStatus" role="status" aria-atomic="true"></p>
+            <button type="button" id="mmrRetry" hidden data-i18n="mmr.retry">다시 시도</button>
+            <div class="mmr-result" id="mmrResult" hidden>
+              <h4><bdi id="mmrPlayer"></bdi></h4>
+              <dl class="mmr-metrics">
+                <div><dt data-i18n="mmr.score">추정 MMR</dt><dd id="mmrScore"></dd></div>
+                <div><dt data-i18n="mmr.tier">추정 티어</dt><dd id="mmrTier"></dd></div>
+                <div><dt id="mmrGames"></dt><dd id="mmrRecord"></dd></div>
+              </dl>
+              <p class="mmr-note" id="mmrCaution" data-i18n="mmr.caution">수집된 경기가 10판 미만이라 추정치가 크게 달라질 수 있습니다.</p>
+            </div>
+            <p class="mmr-eyebrow" data-i18n="mmr.eyebrow">펭구지지 기준</p>
+            <h3 id="mmrLegendTitle" data-i18n="mmr.legend">점수별 추정 티어</h3>
+            <dl class="mmr-legend" id="mmrLegend"></dl>
+          </div>
+          <aside class="mmr-card" aria-labelledby="mmrChallengerTitle">
+            <p class="mmr-eyebrow" data-i18n="mmr.top">시즌 상위</p>
+            <h3 id="mmrChallengerTitle">챌린저 300</h3>
+            <ol class="mmr-ladder" id="mmrChallenger"></ol>
+          </aside>
+        </div>
+      </section>
+
       <section class="panel" id="augments" hidden aria-labelledby="augTitle">
         <div class="section-head">
-          <h2 id="augTitle">증강 티어</h2>
+          <h2 id="augTitle" data-i18n="head.augmentTier">증강 티어</h2>
         </div>
         <div class="board aug-board">
-          <input id="augmentSearch" type="search" placeholder="증강 검색" autocomplete="off" />
-          <div id="augBoard" class="rarity-grid"></div>
+          <input id="augmentSearch" type="search" data-i18n-placeholder="search.augment" placeholder="증강 검색" autocomplete="off" />
+          <div id="augBoard" class="grade-board"></div>
         </div>
       </section>
     </main>
     <footer class="legal">
-      <p class="legal-title">Riot Games 비공식 고지</p>
-      <p>
+      <p class="legal-title" data-i18n="footer.riotTitle">Riot Games 비공식 고지</p>
+      <p data-i18n="footer.riot">
         증바람 사이트는 Riot Games가 승인, 후원, 보증한 제품이 아니며 Riot Games의 공식 의견을 대변하지 않습니다.
         League of Legends, Riot Games 및 관련 자산과 상표는 Riot Games, Inc.의 소유입니다.
       </p>
-      <p>문의: <a href="mailto:pengugg.help@gmail.com">pengugg.help@gmail.com</a></p>
+      <p class="legal-nav">
+        <a href="./terms.html" data-i18n="footer.terms">이용약관</a>
+        <a href="./privacy.html" data-i18n="footer.privacy">개인정보 처리방침</a>
+        <span><span data-i18n="footer.contact">문의:</span> <a href="mailto:pengugg.help@gmail.com">pengugg.help@gmail.com</a></span>
+      </p>
     </footer>
+    <dialog class="mode-soon" id="modeSoon" aria-labelledby="modeSoonTitle">
+      <p id="modeSoonTitle" data-i18n="soon.arena">아직 준비중</p>
+      <form method="dialog">
+        <button type="submit" class="mode-soon-ok" data-i18n="soon.close">닫기</button>
+      </form>
+    </dialog>
     <script type="module" src="./main.js"></script>
   </body>
 </html>

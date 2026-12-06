@@ -1,4 +1,5 @@
 import { formatItemText } from "./item-text.js";
+import { currentLocale } from "./locale.js";
 import { ddragonCdn } from "./stats.js";
 
 export interface ItemCatalog {
@@ -7,7 +8,11 @@ export interface ItemCatalog {
 }
 
 let loading: Promise<ItemCatalog> | null = null;
-let loadedPatch = "";
+let loadedKey = "";
+
+function catalogKey(patch: string): string {
+  return `${patch}:${currentLocale()}`;
+}
 
 export function itemLabel(item: { id?: number | null; name?: string }, names: Map<number, string>): string {
   const catalog = item.id != null ? names.get(item.id) : undefined;
@@ -35,18 +40,24 @@ export function loadItemNames(patch: string): Promise<Map<number, string>> {
 }
 
 export function loadItemCatalog(patch: string): Promise<ItemCatalog> {
-  if (loading && loadedPatch === patch) return loading;
-  loadedPatch = patch;
-  loading = fetchItemCatalog(patch).catch(() => {
-    loading = null;
-    loadedPatch = "";
-    return emptyItemCatalog();
-  });
-  return loading;
+  const key = catalogKey(patch);
+  if (loading && loadedKey === key) return loading;
+  loadedKey = key;
+  const request = fetchItemCatalog(patch)
+    .then((catalog) => (loadedKey === key ? catalog : loadItemCatalog(patch)))
+    .catch(() => {
+      if (loadedKey !== key) return loadItemCatalog(patch);
+      loading = null;
+      loadedKey = "";
+      return emptyItemCatalog();
+    });
+  loading = request;
+  return request;
 }
 
 async function fetchItemCatalog(patch: string): Promise<ItemCatalog> {
-  const response = await fetch(`${ddragonCdn(patch)}/data/ko_KR/item.json`);
+  const locale = currentLocale() === "en" ? "en_US" : "ko_KR";
+  const response = await fetch(`${ddragonCdn(patch)}/data/${locale}/item.json`);
   if (!response.ok) return emptyItemCatalog();
   const body = (await response.json()) as {
     data?: Record<string, { name?: string; plaintext?: string; description?: string; stats?: Record<string, number> }>;

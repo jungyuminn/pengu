@@ -1,0 +1,63 @@
+.doc {
+  width: min(760px, calc(100% - 40px));
+  margin: 0 auto;
+  padding: 28px 0 64px;
+}
+
+.doc-kicker {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.doc h1 {
+  margin: 0 0 8px;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+}
+
+.doc-date {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.doc h2 {
+  margin: 28px 0 10px;
+  font-size: 17px;
+}
+
+.doc p,
+.doc li {
+  margin: 0 0 10px;
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.75;
+}
+
+.doc ul {
+  margin: 0 0 12px;
+  padding-left: 1.2em;
+}
+
+.doc-en {
+  display: none;
+}
+
+html[data-locale="en"] .doc-ko {
+  display: none;
+}
+
+html[data-locale="en"] .doc-en {
+  display: block;
+}
+
+.top-home {
+  color: var(--soft);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.top-home:hover {
+  color: var(--text);
+}

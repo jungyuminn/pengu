@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { appearancesLabel, inferredSample, pct, sampleCountLabel, syncedLabel, tipAttr, wrTone } from "./format";
+import { beforeEach, describe, expect, it } from "vitest";
+import { appearancesLabel, inferredSample, pct, sampleCountLabel, statsHeadline, syncedLabel, tipAttr, wrTone } from "./format";
+import { applyLocale } from "./locale";
+
+beforeEach(() => applyLocale("ko"));
 
 describe("syncedLabel", () => {
   it("prints the Seoul calendar date", () => {
@@ -22,6 +25,16 @@ describe("sampleCountLabel", () => {
     expect(appearancesLabel(50)).toBe("50");
     expect(inferredSample(null, 50, 100)).toBe(50);
     expect(inferredSample(12, 50, 100)).toBe(12);
+  });
+});
+
+describe("statsHeadline", () => {
+  it("prints the scaled sample count", () => {
+    expect(statsHeadline("16.23", 1766867).count).toBe("17,668,670");
+  });
+
+  it("uses a dash only when the sample is missing", () => {
+    expect(statsHeadline("16.23", null).count).toBe("—");
   });
 });
 

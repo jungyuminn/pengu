@@ -14,10 +14,17 @@ import {
   type SiteDetail,
   type SiteStats,
 } from "./stats.js";
+import { t } from "./copy.js";
 import { syncedLabel } from "./format.js";
+import { bindLocale } from "./locale-ui.js";
+import { localizedName, onLocaleChange } from "./locale.js";
+import { bindMmrPage } from "./mmr-page.js";
+import { bindModes } from "./modes.js";
+import { championIdFromHash, markNav, pageFromHash, type SitePage } from "./pages.js";
+import { bindSoonDialog } from "./soon.js";
 import { bindTheme } from "./theme.js";
 import { bindHoverTips } from "./tooltip.js";
-import { renderStats } from "./view.js";
+import { championGradeBoard, renderStats } from "./view.js";
 
 const count = document.querySelector("#count");
 const synced = document.querySelector("#synced");
@@ -38,6 +45,8 @@ let selected: number | null = null;
 let bannerReady = false;
 let counted = false;
 let listQuery: string | null = null;
+let champBoardPainted = false;
+let mmrPage: ReturnType<typeof bindMmrPage> | undefined;
 
 function queryOf(el: Element | null): string {
   return el instanceof HTMLInputElement ? el.value : "";
@@ -54,6 +63,7 @@ function paint(): void {
   }
   if (synced) synced.textContent = syncedLabel(snapshot.syncedAt);
   paintList(view.list, queryOf(search));
+  paintChampBoard();
   if (banner && !bannerReady && view.banner) {
     banner.innerHTML = view.banner;
     bannerReady = true;
@@ -74,6 +84,21 @@ function paintList(html: string, query: string): void {
   list.innerHTML = html;
 }
 
+function paintChampBoard(): void {
+  const board = document.querySelector("#champBoard");
+  if (!(board instanceof HTMLElement) || !snapshot) return;
+  if (document.querySelector("#champView")?.hasAttribute("hidden")) return;
+  if (champBoardPainted && board.querySelector(".grade-chip")) {
+    board.querySelectorAll(".grade-chip").forEach((chip) => {
+      if (!(chip instanceof HTMLElement)) return;
+      chip.classList.toggle("active", Number(chip.dataset.id) === selected);
+    });
+    return;
+  }
+  champBoardPainted = true;
+  board.innerHTML = championGradeBoard(champions, selected, snapshot.patch, snapshot.games);
+}
+
 function paintAugments(): void {
   if (!snapshot || !augBoard) return;
   if (document.querySelector("#augments")?.hasAttribute("hidden")) return;
@@ -86,27 +111,33 @@ function showIdleDetail(): void {
   if (!detailPane.querySelector(".detail-idle")) detailPane.innerHTML = emptyDetail();
 }
 
-function showTab(id: "tiers" | "augments"): void {
-  document.querySelector("#tiers")?.toggleAttribute("hidden", id !== "tiers");
-  document.querySelector("#augments")?.toggleAttribute("hidden", id !== "augments");
-  document.querySelector("#detail")?.toggleAttribute("hidden", id !== "tiers");
-  if (id === "tiers") showIdleDetail();
-  if (id === "augments") paintAugments();
+function showPage(page: SitePage): void {
+  document.body.dataset.page = page;
+  document.querySelector(".stage")?.removeAttribute("hidden");
+  document.querySelector("#tiers")?.toggleAttribute("hidden", page === "augments" || page === "mmr");
+  document.querySelector("#augments")?.toggleAttribute("hidden", page !== "augments");
+  document.querySelector("#mmr")?.toggleAttribute("hidden", page !== "mmr");
+  document.querySelector("#champView")?.toggleAttribute("hidden", page !== "champions");
+  document.querySelector(".live-board")?.toggleAttribute("hidden", page !== "stats");
+  if (page === "stats") showIdleDetail();
+  if (page === "champions") paintChampBoard();
+  if (page === "augments") paintAugments();
+  if (page === "mmr") {
+    mmrPage ??= bindMmrPage();
+    void mmrPage.open();
+  } else mmrPage?.close();
+  markNav(page);
 }
 
 function applyHash(): void {
   const hash = location.hash.replace(/^#/, "");
-  if (hash === "augments") {
-    showTab("augments");
-    return;
-  }
-  const champ = /^c-(\d+)$/.exec(hash);
-  if (champ) {
-    void openChampion(Number(champ[1]));
+  const champ = championIdFromHash(hash);
+  if (champ != null) {
+    void openChampion(champ);
     return;
   }
   selected = null;
-  showTab("tiers");
+  showPage(pageFromHash(hash));
 }
 
 async function detailsMap(): Promise<Map<number, SiteDetail>> {
@@ -131,12 +162,19 @@ function paintChampion(id: number, map: Map<number, SiteDetail>, enter = true): 
         {
           items: itemCatalog,
           augments: augmentTexts,
+          augmentNames: new Map(
+            snapshot.augments.flatMap((row) => {
+              const id = row.numericId;
+              return id != null ? [[id, localizedName(row.names)] as const] : [];
+            }),
+          ),
+          name: champ ? localizedName(champ.names) : detail.name,
           sample: detail.sample ?? champ?.sample,
           games: snapshot.games,
         },
         enter,
       )
-    : `<p class="empty">이 챔피언 상세가 없습니다.</p>`;
+    : `<p class="empty">${t("detail.missing")}</p>`;
 }
 
 function hydrateDetail(): void {
@@ -146,7 +184,7 @@ function hydrateDetail(): void {
 
 async function openChampion(id: number): Promise<void> {
   selected = id;
-  showTab("tiers");
+  showPage("stats");
   paint();
   if (!(detailPane instanceof HTMLElement)) return;
   detailPane.hidden = false;
@@ -154,19 +192,19 @@ async function openChampion(id: number): Promise<void> {
     paintChampion(id, details);
     return;
   }
-  detailPane.innerHTML = `<p class="empty">상세를 불러오는 중...</p>`;
+  detailPane.innerHTML = `<p class="empty">${t("detail.loading")}</p>`;
   try {
     const map = await detailsMap();
     if (selected !== id) return;
     paintChampion(id, map);
   } catch {
-    if (selected === id) detailPane.innerHTML = `<p class="empty">상세를 불러오지 못했습니다.</p>`;
+    if (selected === id) detailPane.innerHTML = `<p class="empty">${t("detail.fail")}</p>`;
   }
 }
 
 function bounceChamp(target: EventTarget | null): void {
   if (!(target instanceof Element)) return;
-  const row = target.closest(".champ-row");
+  const row = target.closest(".champ-row, .grade-chip[data-id]");
   if (!(row instanceof HTMLElement)) return;
   row.classList.remove("is-bounce");
   void row.offsetWidth;
@@ -212,13 +250,27 @@ function bindBrandMotion(): void {
   });
 }
 
+function relocalize(): void {
+  listQuery = null;
+  champBoardPainted = false;
+  bannerReady = false;
+  if (snapshot) void loadItemCatalog(snapshot.patch).then(rememberCatalog);
+  paint();
+  hydrateDetail();
+}
+
 async function start(): Promise<void> {
   bindTheme();
+  bindLocale();
+  onLocaleChange(relocalize);
+  bindSoonDialog();
+  bindModes();
   bindHoverTips();
   bindBrandMotion();
   bindOverlayDemo();
   bindDownloads(DOWNLOADS);
-  void detailsMap();
+  if (pageFromHash(location.hash) === "mmr") showPage("mmr");
+  void detailsMap().catch(() => { detailsLoading = null; });
   try {
     snapshot = await loadStats();
     champions = sortChampions(snapshot.champions);
@@ -229,26 +281,17 @@ async function start(): Promise<void> {
       hydrateDetail();
     });
     if (status) status.textContent = "";
-    paint();
     applyHash();
+    paint();
   } catch {
-    if (count) count.textContent = "불러오지 못함";
-    if (status) status.textContent = "pengu-stats.pages.dev에 연결하지 못했습니다.";
+    if (count) count.textContent = t("status.failCount");
+    if (status) status.textContent = t("status.failStats");
   }
 }
 
 search?.addEventListener("input", paint);
 augSearch?.addEventListener("input", paint);
-
-search?.addEventListener("input", paint);
-augSearch?.addEventListener("input", paint);
 document.addEventListener("click", (event) => {
-  const tab = event.target instanceof Element ? event.target.closest("[data-tab]") : null;
-  if (tab instanceof HTMLElement && (tab.dataset.tab === "tiers" || tab.dataset.tab === "augments")) {
-    history.replaceState(null, "", `#${tab.dataset.tab}`);
-    showTab(tab.dataset.tab);
-    return;
-  }
   const id = idFrom(event.target);
   if (id != null) {
     bounceChamp(event.target);

@@ -1,6 +1,9 @@
-import { describe, expect, it } from "vitest";
-import { bannerTrack, matchesQuery } from "./view";
+import { afterEach, describe, expect, it } from "vitest";
+import { applyLocale } from "./locale";
+import { bannerTrack, championChip, championGradeBoard, championHoverTip, matchesQuery } from "./view";
 import type { SiteChampion } from "./stats";
+
+afterEach(() => applyLocale("ko"));
 
 function champ(id: number, grade: SiteChampion["grade"]): SiteChampion {
   return {
@@ -21,6 +24,34 @@ describe("bannerTrack", () => {
     expect(html).toContain("img/champion/k1.png");
     expect(html).toContain("img/champion/k2.png");
     expect(html).not.toContain("img/champion/k3.png");
+  });
+});
+
+describe("championGradeBoard", () => {
+  it("puts champions in S A B C rows as chips", () => {
+    const html = championGradeBoard([champ(1, "B"), champ(2, "S"), champ(3, "A")], 2);
+    expect(html.indexOf('data-grade="S"')).toBeLessThan(html.indexOf('data-grade="A"'));
+    expect(html.indexOf('data-grade="A"')).toBeLessThan(html.indexOf('data-grade="B"'));
+    expect(html).toContain('data-id="2"');
+    expect(html).toContain("grade-chip active");
+    expect(html).toContain("grade-items");
+    expect(html).toContain("data-tip");
+    expect(html).toContain('data-tip-title="챔2"');
+  });
+
+  it("uses the english name when the locale is en", () => {
+    applyLocale("en");
+    expect(championChip(champ(2, "S"), 2)).toContain('data-tip-title="c2"');
+  });
+});
+
+describe("championHoverTip", () => {
+  it("shows rank, win rate, pick rate and sample", () => {
+    const tip = championHoverTip({ ...champ(1, "S"), winRate: 54, pickRate: 10.4, sample: 176506 }, 1, 1000);
+    expect(tip).toContain("순위: 1위");
+    expect(tip).toContain("승률: 54.0%");
+    expect(tip).toContain("픽률: 10.40%");
+    expect(tip).toContain("표본: 176,506");
   });
 });
 
