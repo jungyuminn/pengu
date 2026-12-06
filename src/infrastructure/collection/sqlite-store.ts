@@ -2,8 +2,9 @@ import { randomUUID } from "crypto";
 import { SqliteCollectionConnection } from "./sqlite-collection-connection";
 import type { CollectionStore, WorkItem, WorkResult } from "../../application/collect-matches";
 import type { CollectionRates } from "../../domain/collection-rates";
-import { COLLECTION_PLATFORM, type MatchSample } from "../../domain/collection-match";
+import { COLLECTION_PLATFORM, InvalidSample, samplePatch, type MatchSample } from "../../domain/collection-match";
 import { accountRef } from "./lcu-sample";
+import { saveMmrAliases } from "./mmr-aliases";
 import { queueListedGames } from "./sqlite-history-page";
 import { DEFAULT_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { importNewMatches, type MatchImportResult } from "./sqlite-merge";
@@ -11,6 +12,11 @@ import { addMatchRates, latestPatch, patchCounts, readRates } from "./sqlite-rat
 import { recordCount, recordMs, timed } from "./collect-timings";
 import { prepareChampionBags, readChampionBuildRates } from "./sqlite-item-bags";
 import { readBuildOutcomes, syncBuildOutcomes } from "./sqlite-build-outcomes";
+import { ggqSample } from "./ggq-sample";
+import {
+  completeGqJob, ensureGqQueue, hasGqPending, listPeerPuuids, releaseGqClaims, releaseGqJob,
+  seedGqQueue, takeGqJob,
+} from "./sqlite-ggq";
 
 export interface CollectionRun {
   id: string;
@@ -29,19 +35,82 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     return this.transaction(() => this.save(game, patch));
   }
 
+  ingestGqPage(rows: readonly unknown[]): MatchSample[] {
+    const added: MatchSample[] = [];
+    this.transaction(() => {
+      ensureGqQueue(this.db);
+      const peer = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
+      const seed = this.db.prepare("INSERT OR IGNORE INTO ggq_queue(puuid,page,done) VALUES(?,1,0)");
+      for (const raw of rows) {
+        try {
+          const mapped = ggqSample(raw);
+          const patch = samplePatch(mapped.sample, mapped.sample.gameId);
+          if (this.save(mapped.sample, patch)) {
+            added.push(mapped.sample);
+            recordCount("ggq-added");
+          } else {
+            recordCount("ggq-duplicate");
+          }
+          for (const [ref, puuid] of mapped.peers) {
+            peer.run(ref, puuid);
+            seed.run(puuid);
+          }
+        } catch (error) {
+          if (error instanceof InvalidSample) recordCount("ggq-invalid");
+          else throw error;
+        }
+      }
+    });
+    return added;
+  }
+
   rememberPeers(entries: ReadonlyArray<readonly [ref: string, puuid: string]>) {
     if (!entries.length) return;
     timed("sqlite-peers", () => this.transaction(() => {
       const insert = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
+      const puuids: string[] = [];
       for (const [ref, puuid] of entries) {
-        if (ref && puuid) insert.run(ref, puuid);
+        if (ref && puuid) {
+          insert.run(ref, puuid);
+          puuids.push(puuid);
+        }
       }
+      seedGqQueue(this.db, puuids);
     }));
   }
 
   lookupPuuid(ref: string): string | undefined {
     const row = this.db.prepare("SELECT puuid FROM chain_peers WHERE ref=?").get(ref) as { puuid?: string } | undefined;
     return row?.puuid;
+  }
+
+  seedGq(puuids: readonly string[]): void {
+    if (!puuids.length) return;
+    this.transaction(() => seedGqQueue(this.db, puuids));
+  }
+
+  seedGqFromPeers(): void {
+    this.transaction(() => seedGqQueue(this.db, listPeerPuuids(this.db)));
+  }
+
+  takeGqJob(): { puuid: string; page: number } | null {
+    return this.transaction(() => takeGqJob(this.db));
+  }
+
+  completeGqJob(puuid: string, nextPage: number | null): void {
+    this.transaction(() => completeGqJob(this.db, puuid, nextPage));
+  }
+
+  releaseGqJob(puuid: string): void {
+    this.transaction(() => releaseGqJob(this.db, puuid));
+  }
+
+  hasGqPending(): boolean {
+    return this.transaction(() => hasGqPending(this.db));
+  }
+
+  releaseGqClaims(): void {
+    this.transaction(() => releaseGqClaims(this.db));
   }
 
   queueAccountHistory(puuid: string): "queued" | "moved" | "in-flight" {
@@ -99,12 +168,12 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
       switch (result.type) {
         case "page": {
           recordCount("job-history");
-          const { repeated, fresh } = queueListedGames(
+          const { repeated, fresh, live } = queueListedGames(
             this.db, COLLECTION_PLATFORM, result.page, this.latestPatch(),
             id => Boolean(this.enqueue("detail", String(id), 0)),
           );
           this.db.prepare("UPDATE run SET repeated_refs=repeated_refs+?").run(repeated);
-          if (result.page.nextPage !== null && fresh > 0) {
+          if (result.page.nextPage !== null && (fresh > 0 || live > 0)) {
             this.enqueue("history", job.ref, result.page.nextPage);
           }
           break;
@@ -133,7 +202,10 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     const { platform, gameId } = game;
     const inserted = this.db.prepare("INSERT INTO matches VALUES(?,?,?,?) ON CONFLICT DO NOTHING")
       .run(platform, gameId, game.version, patch);
-    if (!inserted.changes) return false;
+    if (!inserted.changes) {
+      saveMmrAliases(this.db, game);
+      return false;
+    }
     const player = this.db.prepare(
       "INSERT INTO players(platform,game_id,participant,team,champion,win,account_ref) VALUES(?,?,?,?,?,?,?)",
     );
@@ -153,6 +225,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
         if (id !== null) spell.run(platform, gameId, p.participantId, index + 1, id);
       });
     }
+    saveMmrAliases(this.db, game);
     recordMs("sqlite-rows", Date.now() - rowsAt);
     timed("sqlite-rates", () => addMatchRates(this.db, game, patch));
     return true;

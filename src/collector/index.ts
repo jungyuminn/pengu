@@ -27,12 +27,14 @@ import { loadHubConfig } from "../infrastructure/collection/hub-config";
 import { RelayCollectionStore } from "../application/relay-collection-store";
 import { copyPublishedStats, writeChampionBundle } from "../application/copy-published-stats";
 import { UploadPublishedStats } from "../infrastructure/collection/upload-published-stats";
+import { runGqCollector } from "./ggq-cli";
 import { runHub } from "./hub-cli";
 import { runScopeCommand } from "./scope-cli";
 
 const usage = `Pengu 통계 수집기
   current                     현재 로그인 계정의 최근 전적 수집
   chain [범위.json]           로그인 계정에서 시작해 참가자의 LCU 전적 연쇄 탐색
+  ggq                         같은 DB에서 GGQ 아수라장 목록 연쇄 (별도 터미널)
   seed <닉#태그...>           대기열을 유지한 채 그 계정 전적 0페이지를 맨 앞에 넣음
   scope <범위.json> add <닉#태그...>
                               닉네임#태그로 LCU PUUID를 확인해 허용 계정 등록
@@ -74,7 +76,7 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, ggq: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
@@ -99,7 +101,7 @@ async function main() {
   }
   const store = new SqliteCollectionStore(file, {
     migrate: command !== "publish" && command !== "seed",
-    releaseClaims: command !== "seed",
+    releaseClaims: command !== "seed" && command !== "ggq",
   });
   let storeOpen = true;
   const interrupt = new AbortController();
@@ -112,6 +114,10 @@ async function main() {
       if (!hub?.listen) throw new Error(`${path.dirname(file)}\\hub.json에 token과 listen을 넣으세요.`);
       const penguDir = path.resolve(values.pengu ?? path.join(process.env.APPDATA ?? homedir(), "Pengu"));
       await runHub(store, hub, penguDir, interrupt.signal);
+      return;
+    }
+    if (command === "ggq") {
+      await runGqCollector(store, file, hub, interrupt.signal);
       return;
     }
     if (command === "status") { print(store.progress()); return; }

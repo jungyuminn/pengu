@@ -99,7 +99,7 @@ describe("collection queue", () => {
     }
   });
 
-  it.skipIf(!sqlite)("skips older-patch details and stops paging when live games are already saved", async () => {
+  it.skipIf(!sqlite)("skips older-patch details and keeps paging while live games are listed", async () => {
     const { dir, json } = await archiveDir();
     await json(["matches", "1.json"], game(1, "16.23.1", ["b", "a"]));
     await json(["matches", "2.json"], game(2, "16.22.1", ["a"]));
@@ -128,9 +128,9 @@ describe("collection queue", () => {
     try {
       const run = store.start("archive", dir, accountRef("b"));
       await collectMatches(source, store, run);
-      expect(opened).toEqual([`${accountRef("b")}:0`, `${accountRef("a")}:0`]);
-      expect(details).toEqual([1]);
-      expect(store.stats("16.23").games).toBe(1);
+      expect(opened).toEqual([`${accountRef("b")}:0`, `${accountRef("a")}:0`, `${accountRef("a")}:20`]);
+      expect(details).toEqual([1, 99]);
+      expect(store.stats("16.23").games).toBe(2);
       expect(store.stats("16.22").games).toBe(0);
     } finally {
       store.close();
