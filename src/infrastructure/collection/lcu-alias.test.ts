@@ -9,18 +9,18 @@ afterEach(() => {
 });
 
 describe("lcu alias lookup", () => {
-  it("posts the riot id and reads puuid from the summoner body", async () => {
+  it("looks up the escaped Riot ID and reads the canonical nested alias and PUUID", async () => {
     vi.spyOn(lockfile, "readLockfile").mockResolvedValue({ port: 1, password: "fixture" });
     const request = vi.spyOn(lcu, "lcuRequest").mockResolvedValue({
-      puuid: "found", gameName: "강아지", tagLine: "201",
+      puuid: "found", alias: { gameName: "강아지", tagLine: "201" },
     });
     await expect(lookupAlias({ gameName: "강아지", tagLine: "201" })).resolves.toMatchObject({
       puuid: "found", gameName: "강아지", tagLine: "201",
     });
     expect(request).toHaveBeenCalledWith(
       { port: 1, password: "fixture" },
-      "/lol-summoner/v1/alias/lookup",
-      { method: "POST", body: { gameName: "강아지", tagLine: "201" }, timeoutMs: 15_000 },
+      "/lol-summoner/v1/alias/lookup?" + new URLSearchParams({ gameName: "강아지", tagLine: "201" }),
+      { timeoutMs: 15_000 },
     );
   });
 
