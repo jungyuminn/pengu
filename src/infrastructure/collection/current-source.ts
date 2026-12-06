@@ -4,17 +4,30 @@ import { listedMayhemPage } from "./listed-history";
 import { isLcuMissing } from "../lcu/request";
 import { accountRef, lcuSample } from "./lcu-sample";
 import { connectCollectionLcu, type RequestBudget } from "./lcu-session";
+import { openSgpHistory, trySgpPage, type SgpHistory } from "./sgp-history";
 
 export class CurrentSource implements CollectionSource {
-  constructor(readonly owner: string, private readonly read: (path: string) => Promise<unknown>) {}
+  constructor(
+    readonly owner: string,
+    private readonly read: (path: string) => Promise<unknown>,
+    private readonly puuid?: string,
+    private sgp: SgpHistory | null = null,
+  ) {}
 
   static async connect(budget: RequestBudget): Promise<CurrentSource> {
     const session = await connectCollectionLcu(budget);
-    return new CurrentSource(accountRef(session.puuid), session.read);
+    const sgp = await openSgpHistory(session.read);
+    return new CurrentSource(accountRef(session.puuid), session.read, session.puuid, sgp);
   }
 
   async history(account: string, page: number) {
     if (account !== this.owner) return null;
+    if (this.sgp && this.puuid) {
+      const listed = await trySgpPage(this.sgp, this.puuid, page, () => openSgpHistory(this.read));
+      this.sgp = listed.sgp;
+      if (listed.page) return listed.page;
+      if (page !== 0) return { gameIds: [], nextPage: null };
+    }
     try {
       const begin = page * 20;
       const list = await this.read(

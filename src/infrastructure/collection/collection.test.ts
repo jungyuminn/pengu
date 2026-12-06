@@ -44,6 +44,7 @@ async function chainFixture(allowed: string[], read: (route: string) => Promise<
   vi.spyOn(lockfile, "readLockfile").mockResolvedValue({ port: 1, password: "fixture" });
   const request = vi.spyOn(lcu, "lcuRequest").mockImplementation(async (_, route) => {
     if (route === "/lol-summoner/v1/current-summoner") return { puuid: "seed" };
+    if (route === "/entitlements/v1/token") return {};
     return read(route);
   });
   const budget = { reserveRequest: () => 0, blockUntil: vi.fn() };
@@ -124,7 +125,7 @@ describe("LCU chain", () => {
       await expect(source.history(accountRef("neighbour"), 0)).rejects.toMatchObject({ status });
     }
     expect(budget.blockUntil).toHaveBeenCalledTimes(1);
-    expect(request).toHaveBeenCalledTimes(4);
+    expect(request).toHaveBeenCalledTimes(5);
     request.mockRejectedValueOnce(new LcuHttpError(404));
     expect(await source.history(source.owner, 0)).toBeNull();
     request.mockRejectedValueOnce(new LcuHttpError(400));

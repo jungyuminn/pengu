@@ -7,6 +7,7 @@ import { listedMayhemPage } from "./listed-history";
 import { isLcuMissing } from "../lcu/request";
 import { accountRef, lcuSample } from "./lcu-sample";
 import { connectCollectionLcu, type RequestBudget } from "./lcu-session";
+import { openSgpHistory, trySgpPage, type SgpHistory } from "./sgp-history";
 import { DEFAULT_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { parseScopeContents } from "./scope-file";
 
@@ -41,6 +42,7 @@ export class LcuChainSource implements CollectionSource {
     private readonly accounts: Map<string, string>,
     private readonly read: (route: string) => Promise<unknown>,
     private readonly peers?: ChainPeerStore,
+    private sgp: SgpHistory | null = null,
   ) {}
 
   static async connect(
@@ -78,7 +80,8 @@ export class LcuChainSource implements CollectionSource {
       ? JSON.stringify({ file: scopeFile, fingerprint })
       : JSON.stringify({ mode: "free-chain", seed: owner });
 
-    return new LcuChainSource(owner, location, accounts, session.read, peers);
+    const sgp = await openSgpHistory(session.read);
+    return new LcuChainSource(owner, location, accounts, session.read, peers, sgp);
   }
 
   static resume(budget: RequestBudget, location: string, signal?: AbortSignal, peers?: ChainPeerStore) {
@@ -107,6 +110,15 @@ export class LcuChainSource implements CollectionSource {
   async history(account: string, offset: number) {
     const puuid = this.resolvePuuid(account);
     if (!puuid) return null;
+    const listed = await trySgpPage(this.sgp, puuid, offset, () => openSgpHistory(this.read));
+    this.sgp = listed.sgp;
+    if (listed.page) return listed.page;
+    if (offset === 0) return this.lcuHistory(puuid, offset);
+    return { gameIds: [], nextPage: null };
+  }
+
+  // LCU 목록은 짧게 끊긴다. 참가자 연쇄·경기 상세는 그대로 LCU다.
+  private async lcuHistory(puuid: string, offset: number) {
     if (!Number.isSafeInteger(offset) || offset < 0 || offset >= 100) throw new InvalidSample("history-offset");
     const end = Math.min(offset + 19, 99);
     const route = `/lol-match-history/v1/products/lol/${encodeURIComponent(puuid)}/matches?begIndex=${offset}&endIndex=${end}`;
@@ -118,7 +130,6 @@ export class LcuChainSource implements CollectionSource {
       const rows = Array.isArray(data) ? data : data?.games;
       if (!Array.isArray(rows)) throw new Error("LCU 전적 목록 형식을 확인할 수 없습니다.");
       const meta = Array.isArray(data) ? undefined : data;
-      // Some clients return the entire 0..99 window for every requested offset.
       if (meta?.gameIndexBegin !== undefined && meta.gameIndexBegin !== offset) {
         if (meta.gameIndexBegin < offset) return { gameIds: [], nextPage: null };
         throw new InvalidSample("history-window");
