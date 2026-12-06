@@ -1,4 +1,5 @@
 import { MAYHEM_QUEUE_ID } from "./mayhem";
+import type { RiotId } from "./riot-id";
 
 export const COLLECTION_PLATFORM = "KR";
 export class InvalidSample extends Error {}
@@ -9,6 +10,7 @@ export interface SamplePlayer {
   championId: number;
   win: boolean;
   account: string | null;
+  riotId?: RiotId;
   augments: (number | null)[];
   items: (number | null)[];
   spells: (number | null)[];
