@@ -1,9 +1,14 @@
 import type { MatchSample } from "../domain/collection-match";
-import { recordCount, timedAsync } from "../infrastructure/collection/collect-timings";
-import { fetchGqMayhemPage, gqNextPage, GqHttpError } from "../infrastructure/collection/ggq-client";
+import { recordCount, timed, timedAsync } from "../infrastructure/collection/collect-timings";
+import { fetchGqMayhemPage, gqNextPage, gqRetryable, GqHttpError } from "../infrastructure/collection/ggq-client";
 import type { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 
-export const GGQ_CONCURRENCY = 3;
+export const GGQ_CONCURRENCY = 8;
+export const GGQ_MAX_CONCURRENCY = 12;
+export const GGQ_MIN_CONCURRENCY = 2;
+
+type GqJob = { puuid: string; page: number };
+type GqFetched = { job: GqJob; rows?: unknown[]; error?: unknown };
 
 export async function crawlGqMatches(
   store: SqliteCollectionStore,
@@ -15,39 +20,100 @@ export async function crawlGqMatches(
   } = {},
 ): Promise<void> {
   const fetchPage = options.fetchPage ?? fetchGqMayhemPage;
-  const workers = Math.max(1, Math.min(options.concurrency ?? GGQ_CONCURRENCY, GGQ_CONCURRENCY));
-  store.seedGqFromPeers();
-  await Promise.all(Array.from({ length: workers }, () => worker(store, stopping, fetchPage, options.onSaved)));
-}
+  const maxWorkers = Math.max(1, Math.min(options.concurrency ?? GGQ_CONCURRENCY, GGQ_MAX_CONCURRENCY));
+  const floor = Math.min(GGQ_MIN_CONCURRENCY, maxWorkers);
+  const patch = store.latestPatch();
+  if (patch) store.seedGqHotFromPatch(patch);
 
-async function worker(
-  store: SqliteCollectionStore,
-  stopping: () => boolean,
-  fetchPage: (puuid: string, page: number) => Promise<unknown[]>,
-  onSaved?: (sample: MatchSample) => void,
-): Promise<void> {
-  while (!stopping()) {
-    const job = store.takeGqJob();
-    if (!job) {
-      await sleep(250, stopping);
-      continue;
+  let cap = maxWorkers;
+  let inflight = 0;
+  let pauseUntil = 0;
+  let recovered = 0;
+  const done: GqFetched[] = [];
+  let wake: (() => void) | undefined;
+  const signal = () => {
+    wake?.();
+    wake = undefined;
+  };
+
+  const launch = () => {
+    while (inflight < cap && Date.now() >= pauseUntil && !stopping()) {
+      const taken = store.takeGqJob();
+      if (!taken) break;
+      const job: GqJob = taken;
+      inflight += 1;
+      void timedAsync("ggq-history", () => fetchPage(job.puuid, job.page)).then(
+        rows => {
+          done.push({ job, rows });
+          signal();
+        },
+        error => {
+          done.push({ job, error });
+          signal();
+        },
+      );
     }
-    try {
-      const rows = await timedAsync("ggq-history", () => fetchPage(job.puuid, job.page));
-      recordCount("job-ggq-history");
-      const added = store.ingestGqPage(rows);
-      for (const sample of added) onSaved?.(sample);
-      store.completeGqJob(job.puuid, gqNextPage(rows, job.page));
-      await new Promise<void>(resolve => setImmediate(resolve));
-    } catch (error) {
-      store.releaseGqJob(job.puuid);
-      if (error instanceof GqHttpError) {
-        await sleep(error.retryAfterMs || 1000, stopping);
+  };
+
+  while (!stopping() || inflight > 0) {
+    if (!stopping()) launch();
+    if (!done.length) {
+      if (inflight === 0) {
+        if (stopping()) break;
+        await sleep(250, stopping);
         continue;
       }
-      throw error;
+      await new Promise<void>(resolve => {
+        wake = resolve;
+        setTimeout(resolve, 50);
+      });
+      continue;
     }
+    const item = done.shift()!;
+    inflight -= 1;
+    if (!stopping()) launch();
+    if (item.error !== undefined) {
+      store.releaseGqJob(item.job.puuid);
+      if (stopping()) continue;
+      if (retryableGqError(item.error)) {
+        if (item.error instanceof GqHttpError) {
+          cap = Math.max(floor, cap - 1);
+          recovered = 0;
+          recordCount("ggq-backoff");
+          pauseUntil = Date.now() + (item.error.retryAfterMs || 1000);
+        } else {
+          pauseUntil = Date.now() + 1000;
+        }
+        continue;
+      }
+      throw item.error;
+    }
+    const rows = item.rows ?? [];
+    recordCount("job-ggq-history");
+    const added = timed("ggq-ingest", () => store.ingestGqPage(rows));
+    for (const sample of added) options.onSaved?.(sample);
+    if (added.length === 0) {
+      recordCount("ggq-skip-empty");
+      store.completeGqJob(item.job.puuid, null);
+    } else {
+      store.completeGqJob(item.job.puuid, gqNextPage(rows, item.job.page, store.latestPatch()));
+      if (cap < maxWorkers) {
+        recovered += 1;
+        if (recovered >= 15) {
+          cap += 1;
+          recovered = 0;
+        }
+      }
+    }
+    await new Promise<void>(resolve => setImmediate(resolve));
   }
+}
+
+function retryableGqError(error: unknown): boolean {
+  if (error instanceof GqHttpError && gqRetryable(error.status)) return true;
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError" || error.name === "AbortError") return true;
+  return error.name === "TypeError" && error.message === "fetch failed";
 }
 
 function sleep(ms: number, stopping: () => boolean): Promise<void> {

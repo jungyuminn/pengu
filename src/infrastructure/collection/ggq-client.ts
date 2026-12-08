@@ -1,10 +1,17 @@
+import { comparePatches, versionPatch } from "../../domain/collection-match";
+
 export const GGQ_PAGE_SIZE = 100;
 export const GGQ_KR_ORIGIN = "https://an2.lol.api.ggq.gg";
+export const GGQ_FETCH_TIMEOUT_MS = 8000;
 
 export class GqHttpError extends Error {
   constructor(readonly status: number, readonly retryAfterMs = 0) {
     super(`GGQ ${status}`);
   }
+}
+
+export function gqRetryable(status: number): boolean {
+  return status === 429 || status >= 500;
 }
 
 export async function fetchGqMayhemPage(puuid: string, page: number): Promise<unknown[]> {
@@ -17,6 +24,7 @@ export async function fetchGqMayhemPage(puuid: string, page: number): Promise<un
   const url = `${GGQ_KR_ORIGIN}/desktop/v1/KR/summoners/${encodeURIComponent(puuid)}/matches?${query}`;
   const response = await fetch(url, {
     headers: { Origin: "https://ggq.gg", Accept: "application/json" },
+    signal: AbortSignal.timeout(GGQ_FETCH_TIMEOUT_MS),
   });
   if (response.status === 404) return [];
   if (!response.ok) {
@@ -27,6 +35,15 @@ export async function fetchGqMayhemPage(puuid: string, page: number): Promise<un
   return Array.isArray(data) ? data : [];
 }
 
-export function gqNextPage(rows: unknown[], page: number): number | null {
-  return rows.length >= GGQ_PAGE_SIZE ? page + 1 : null;
+export function gqNextPage(rows: unknown[], page: number, latestPatch?: string | null): number | null {
+  if (rows.length < GGQ_PAGE_SIZE) return null;
+  if (!latestPatch) return page + 1;
+  const last = gqRowPatch(rows[rows.length - 1]);
+  if (!last || comparePatches(last, latestPatch) < 0) return null;
+  return page + 1;
+}
+
+function gqRowPatch(raw: unknown): string | null {
+  if (!raw || typeof raw !== "object") return null;
+  return versionPatch((raw as { gameVersion?: string }).gameVersion);
 }

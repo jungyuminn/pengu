@@ -43,12 +43,20 @@ const schema = `
 
 export abstract class SqliteCollectionConnection {
   protected readonly db: DatabaseSync;
+  protected readonly readOnly: boolean;
 
-  constructor(file: string, options: { migrate?: boolean; releaseClaims?: boolean } = {}) {
+  constructor(file: string, options: { migrate?: boolean; releaseClaims?: boolean; readOnly?: boolean } = {}) {
     const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
     if (!sqlite) throw new Error("독립 수집기에는 node:sqlite를 지원하는 Node.js가 필요합니다 (검증 버전 24).");
-    this.db = new sqlite.DatabaseSync(file);
+    this.readOnly = Boolean(options.readOnly);
+    this.db = this.readOnly
+      ? new sqlite.DatabaseSync(file, { readOnly: true })
+      : new sqlite.DatabaseSync(file);
     try {
+      if (this.readOnly) {
+        this.db.exec("PRAGMA busy_timeout=15000");
+        return;
+      }
       this.db.exec(
         "PRAGMA busy_timeout=180000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-131072; PRAGMA temp_store=MEMORY",
       );

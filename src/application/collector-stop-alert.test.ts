@@ -17,4 +17,13 @@ describe("collectorStopAlert", () => {
     );
     expect(collectorStopAlert(new Error("LCU 429"))).toBe("롤 클라이언트 요청이 막혀 수집기가 멈췄습니다.");
   });
+
+  it("explains GGQ stops without calling them client errors", () => {
+    expect(collectorStopAlert(new Error("GGQ 403"), false, "ggq")).toBe("GGQ 오류로 수집기가 멈췄습니다. (GGQ 403)");
+    expect(collectorStopAlert(new Error("GGQ 429"), false, "ggq")).toBe("GGQ 요청이 막혀 수집기가 멈췄습니다.");
+    expect(collectorStopAlert(new Error("getaddrinfo ENOTFOUND an2.lol.api.ggq.gg"), false, "ggq")).toBe(
+      "GGQ 연결이 끊겨 수집기가 멈췄습니다.",
+    );
+    expect(collectorStopAlert(new Error("stopped"), true, "ggq")).toBeNull();
+  });
 });

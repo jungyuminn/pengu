@@ -3,14 +3,15 @@ import { tmpdir } from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { crawlGqMatches } from "./crawl-ggq-matches";
+import { GqHttpError } from "../infrastructure/collection/ggq-client";
 import { accountRef } from "../infrastructure/collection/lcu-sample";
 import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 
 const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
 
-function gqMatch(id: number, accounts: string[]) {
+function gqMatch(id: number, accounts: string[], version = "16.23.1") {
   return {
-    gameId: id, gameVersion: "16.23.1", platformId: "KR", queueId: 2400, gameMode: "KIWI",
+    gameId: id, gameVersion: version, platformId: "KR", queueId: 2400, gameMode: "KIWI",
     participants: Array.from({ length: 10 }, (_, i) => ({
       participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: 1 + i, win: i < 5,
       puuid: accounts[i] ?? `x${i}`, riotIdGameName: `N${i}`, riotIdTagline: "KR1",
@@ -43,4 +44,115 @@ describe.skipIf(!sqlite)("GGQ crawl", () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it("does not save older patches once the current patch exists", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-patch-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      store.ingestGqPage([gqMatch(51, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "16.22.1")]);
+      expect(store.stats("16.23").games).toBe(1);
+      expect(store.stats("16.22").games).toBe(0);
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops paging an account whose current-patch page added nothing", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-empty-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      for (;;) {
+        const job = store.takeGqJob();
+        if (!job) break;
+        store.completeGqJob(job.puuid, null);
+      }
+      store.seedGqHot(["z"]);
+      let pages = 0;
+      const dups = Array.from({ length: 100 }, () => gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"]));
+      await crawlGqMatches(store, () => pages >= 1 && !store.hasGqPending(), {
+        concurrency: 1,
+        fetchPage: async () => {
+          pages += 1;
+          return dups;
+        },
+      });
+      expect(pages).toBe(1);
+      expect(store.takeGqJob()).toBeNull();
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("starts another fetch before the previous page is saved", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-overlap-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.seedGqHot(["p1", "p2", "p3"]);
+      let inflight = 0;
+      let peak = 0;
+      let pages = 0;
+      await crawlGqMatches(store, () => pages >= 3, {
+        concurrency: 3,
+        fetchPage: async () => {
+          inflight += 1;
+          peak = Math.max(peak, inflight);
+          await new Promise(resolve => setTimeout(resolve, 40));
+          inflight -= 1;
+          pages += 1;
+          return [gqMatch(200 + pages, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])];
+        },
+      });
+      expect(peak).toBeGreaterThan(1);
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops on GGQ 403 and retries 429", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-stop-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      await expect(crawlGqMatches(store, () => false, {
+        concurrency: 1,
+        fetchPage: async () => { throw new GqHttpError(403); },
+      })).rejects.toMatchObject({ status: 403 });
+      let hits = 0;
+      await crawlGqMatches(store, () => hits >= 2, {
+        concurrency: 1,
+        fetchPage: async () => {
+          hits += 1;
+          if (hits === 1) throw new GqHttpError(429, 1);
+          return [gqMatch(51, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])];
+        },
+      });
+      expect(store.stats("16.23").games).toBe(1);
+      let net = 0;
+      await crawlGqMatches(store, () => net >= 2, {
+        concurrency: 1,
+        fetchPage: async () => {
+          net += 1;
+          if (net === 1) throw Object.assign(new TypeError("fetch failed"), { name: "TypeError" });
+          return [gqMatch(52, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])];
+        },
+      });
+      expect(store.stats("16.23").games).toBe(2);
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
 });
