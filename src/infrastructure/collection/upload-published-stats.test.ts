@@ -30,4 +30,30 @@ describe("UploadPublishedStats", () => {
       wranglerDeploy(),
     ]);
   });
+
+  it("says the publish timed out instead of dumping the command line", async () => {
+    const upload = new UploadPublishedStats(
+      "C:/pengu",
+      "C:/pengu/dist/collector/index.js",
+      { db: "C:/data/matches.sqlite", readOnly: true },
+      async () => {
+        throw Object.assign(new Error("Command failed: node publish"), { killed: true, signal: "SIGTERM" });
+      },
+    );
+    await expect(upload.execute()).rejects.toThrow("통계 JSON을 3분 안에 만들지 못했습니다.");
+  });
+
+  it("opens the live collection database read-only when asked", async () => {
+    const ran: Array<{ file: string; args: readonly string[] }> = [];
+    const upload = new UploadPublishedStats(
+      "C:/pengu",
+      "C:/pengu/dist/collector/index.js",
+      { db: "C:/data/matches.sqlite", readOnly: true },
+      async (file, args) => {
+        ran.push({ file, args });
+      },
+    );
+    await upload.execute();
+    expect(ran[0]?.args).toContain("--read-only");
+  });
 });

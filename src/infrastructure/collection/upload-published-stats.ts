@@ -14,7 +14,7 @@ export class UploadPublishedStats {
   constructor(
     private readonly root: string,
     private readonly script: string,
-    private readonly extra: { db?: string; pengu?: string } = {},
+    private readonly extra: { db?: string; pengu?: string; readOnly?: boolean } = {},
     private readonly run: RunFile = execFileAsync,
   ) {}
 
@@ -23,6 +23,7 @@ export class UploadPublishedStats {
     const publish = [this.script, "publish", "--out", published];
     if (this.extra.db) publish.push("--db", this.extra.db);
     if (this.extra.pengu) publish.push("--pengu", this.extra.pengu);
+    if (this.extra.readOnly) publish.push("--read-only");
     await this.command(process.execPath, publish);
     const deploy = wranglerDeploy();
     await this.command(deploy.file, deploy.args);
@@ -37,14 +38,22 @@ export class UploadPublishedStats {
         encoding: "utf8",
       });
     } catch (error) {
-      const err = error as NodeJS.ErrnoException & { stderr?: string };
+      const err = error as NodeJS.ErrnoException & { stderr?: string; stdout?: string; killed?: boolean; signal?: NodeJS.Signals | number };
       if (err.code === "ENOENT") {
         throw new Error(file === process.execPath
           ? "통계를 올리려면 Node.js가 필요합니다."
           : "통계를 올리려면 npx가 필요합니다.");
       }
-      const detail = String(err.stderr || err.message || "").trim();
-      throw new Error(detail.split(/\r?\n/).filter(Boolean).at(-1) || "통계를 Cloudflare에 올리지 못했습니다.");
+      if (err.killed || err.signal === "SIGTERM") {
+        throw new Error(file === process.execPath
+          ? "통계 JSON을 3분 안에 만들지 못했습니다."
+          : "Cloudflare 배포가 3분 안에 끝나지 못했습니다.");
+      }
+      const detail = String(err.stderr || err.stdout || "").trim();
+      const last = detail.split(/\r?\n/).filter(Boolean).at(-1);
+      throw new Error(last && !last.startsWith("Command failed:")
+        ? last
+        : "통계를 Cloudflare에 올리지 못했습니다.");
     }
   }
 }

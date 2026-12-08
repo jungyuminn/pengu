@@ -53,20 +53,10 @@ async function handle(
       send(response, 200, { status: ingestMatchSample(store, raw) });
       return;
     }
-    if (request.method === "GET" && url.pathname === "/stats.json") {
+    const published = publishedFile(url.pathname);
+    if (request.method === "GET" && published) {
       response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      response.end(await readFile(path.join(publishedDir, "stats.json")));
-      return;
-    }
-    if (request.method === "GET" && url.pathname === "/champions.json") {
-      response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      response.end(await readFile(path.join(publishedDir, "champions.json")));
-      return;
-    }
-    const champion = /^\/champions\/(\d+)\.json$/.exec(url.pathname);
-    if (request.method === "GET" && champion) {
-      response.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
-      response.end(await readFile(path.join(publishedDir, "champions", `${champion[1]}.json`)));
+      response.end(await readFile(path.join(publishedDir, published)));
       return;
     }
     send(response, 404, { error: "not-found" });
@@ -84,12 +74,18 @@ async function handle(
 }
 
 function isPublicStatsGet(method: string | undefined, pathname: string): boolean {
-  return method === "GET" && (
-    pathname === "/health"
-    || pathname === "/stats.json"
-    || pathname === "/champions.json"
-    || /^\/champions\/\d+\.json$/.test(pathname)
-  );
+  return method === "GET" && (pathname === "/health" || publishedFile(pathname) != null);
+}
+
+function publishedFile(pathname: string): string | null {
+  if (pathname === "/stats.json" || pathname === "/champions.json" || pathname === "/patches.json") {
+    return pathname.slice(1);
+  }
+  const champion = /^\/champions\/(\d+)\.json$/.exec(pathname);
+  if (champion) return path.join("champions", `${champion[1]}.json`);
+  const archived = /^\/p\/(\d+\.\d+)\/(stats|champions)\.json$/.exec(pathname);
+  if (archived) return path.join("p", archived[1], `${archived[2]}.json`);
+  return null;
 }
 
 function send(response: ServerResponse, status: number, body: unknown) {

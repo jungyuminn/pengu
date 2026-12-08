@@ -20,5 +20,15 @@ export async function copyPublishedStats(fromDir: string, toDir: string): Promis
   await mkdir(toDir, { recursive: true });
   await cp(path.join(fromDir, "stats.json"), path.join(toDir, "stats.json"));
   await writeChampionBundle(path.join(fromDir, "champions"), path.join(toDir, "champions.json"));
+  await copyIfExists(path.join(fromDir, "patches.json"), path.join(toDir, "patches.json"));
+  await copyIfExists(path.join(fromDir, "p"), path.join(toDir, "p"), true);
   await writeFile(path.join(toDir, "_headers"), CACHE_HEADERS);
+}
+
+async function copyIfExists(from: string, to: string, recursive = false): Promise<void> {
+  try {
+    await cp(from, to, recursive ? { recursive: true } : {});
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
 }

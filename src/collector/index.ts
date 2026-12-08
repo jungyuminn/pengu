@@ -26,6 +26,8 @@ import { HubMatchRelay } from "../infrastructure/collection/hub-client";
 import { loadHubConfig } from "../infrastructure/collection/hub-config";
 import { RelayCollectionStore } from "../application/relay-collection-store";
 import { copyPublishedStats, writeChampionBundle } from "../application/copy-published-stats";
+import { publishPatchArchives } from "../application/publish-patch-archives";
+import { patchListings } from "../domain/published-patches";
 import { UploadPublishedStats } from "../infrastructure/collection/upload-published-stats";
 import { runGqCollector } from "./ggq-cli";
 import { runHub } from "./hub-cli";
@@ -35,6 +37,7 @@ const usage = `Pengu 통계 수집기
   current                     현재 로그인 계정의 최근 전적 수집
   chain [범위.json]           로그인 계정에서 시작해 참가자의 LCU 전적 연쇄 탐색
   ggq                         같은 DB에서 GGQ 아수라장 목록 연쇄 (별도 터미널)
+  ggq-front                   패치 후 대기열 명단은 두고 1페이지부터 다시 봄
   seed <닉#태그...>           대기열을 유지한 채 그 계정 전적 0페이지를 맨 앞에 넣음
   scope <범위.json> add <닉#태그...>
                               닉네임#태그로 LCU PUUID를 확인해 허용 계정 등록
@@ -52,9 +55,11 @@ const usage = `Pengu 통계 수집기
   alert-test                  알림 메일 시험 발송
   --db <파일>                 SQLite 경로 지정
   --pengu <폴더>              Pengu userData (기본 %APPDATA%\\Pengu)
-  --out <폴더>                publish 승률 JSON을 Cloudflare 배포 폴더에도 복사`;
+  --out <폴더>                publish 승률 JSON을 Cloudflare 배포 폴더에도 복사
+  --read-only                 publish가 수집 DB를 읽기만 함 (수집기와 동시에)`;
 
 let mailFile = path.join(process.env.LOCALAPPDATA ?? homedir(), "PenguCollector", "alert.json");
+let alertKind = "";
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -63,9 +68,11 @@ async function main() {
       help: { type: "boolean" },
       pengu: { type: "string" },
       out: { type: "string" },
+      "read-only": { type: "boolean" },
     },
   });
   const [command, ...args] = positionals;
+  alertKind = command ?? "";
   if (values.help || !command) { console.log(usage); return; }
   const print = (value: unknown) => console.log(JSON.stringify(value, null, 2));
   if (command === "scope") {
@@ -76,7 +83,7 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, ggq: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, ggq: 0, "ggq-front": 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
@@ -100,8 +107,9 @@ async function main() {
     return;
   }
   const store = new SqliteCollectionStore(file, {
-    migrate: command !== "publish" && command !== "seed",
-    releaseClaims: command !== "seed" && command !== "ggq",
+    migrate: command !== "publish" && command !== "seed" && command !== "ggq-front",
+    releaseClaims: command !== "seed" && command !== "ggq" && command !== "ggq-front" && command !== "publish" && command !== "stats",
+    readOnly: command === "publish" && Boolean(values["read-only"]),
   });
   let storeOpen = true;
   const interrupt = new AbortController();
@@ -117,7 +125,16 @@ async function main() {
       return;
     }
     if (command === "ggq") {
-      await runGqCollector(store, file, hub, interrupt.signal);
+      try {
+        await runGqCollector(store, file, hub, interrupt.signal, values.pengu);
+      } catch (error) {
+        if (interrupt.signal.aborted) return;
+        throw error;
+      }
+      return;
+    }
+    if (command === "ggq-front") {
+      print({ reset: store.resetGqFront() });
       return;
     }
     if (command === "status") { print(store.progress()); return; }
@@ -131,26 +148,42 @@ async function main() {
     if (command === "stats") { print(args[0] ? store.stats(args[0]) : store.patches()); return; }
     if (command === "publish") {
       const penguDir = path.resolve(values.pengu ?? path.join(process.env.APPDATA ?? homedir(), "Pengu"));
+      const listings = patchListings(store.patches());
       const chosen = args[0] ?? store.latestPatch();
       const rates = chosen
         ? store.rates(chosen)
         : { patch: "", games: 0, champions: [], augments: [], championAugments: [], championSpells: [], championItems: [] };
+      const otherRates = chosen
+        ? listings.filter((row) => row.patch !== chosen).map((row) => store.peekRates(row.patch))
+        : [];
       store.close();
       storeOpen = false;
+      const skillOrders = new BundledSkillOrders().orders();
+      const details = new FileChampionDetailCache(path.join(penguDir, "champions"));
       const snapshot = await new PublishLocalStats(
         { latestPatch: () => chosen, rates: () => rates },
         new FileStatsCache(path.join(penguDir, "stats.json")),
-        new FileChampionDetailCache(path.join(penguDir, "champions")),
+        details,
         new RiotGameCatalog(),
-        new BundledSkillOrders().orders(),
+        skillOrders,
       ).execute(args[0]);
       await writeChampionBundle(path.join(penguDir, "champions"), path.join(penguDir, "champions.json"));
+      const archives = await publishPatchArchives({
+        penguDir,
+        currentPatch: snapshot.patch,
+        snapshot,
+        listings,
+        otherRates,
+        details,
+        skillOrders,
+      });
       if (values.out) await copyPublishedStats(penguDir, path.resolve(values.out));
       print({
         patch: snapshot.patch,
         source: snapshot.source,
         champions: snapshot.champions.length,
         augments: snapshot.augments.length,
+        patches: archives.patches.map((row) => row.patch),
         ...(values.out ? { out: path.resolve(values.out) } : {}),
       });
       return;
@@ -229,7 +262,7 @@ async function main() {
 
 void main().catch(async error => {
   console.error(error instanceof Error ? error.message : "수집에 실패했습니다.");
-  const alert = collectorStopAlert(error);
+  const alert = collectorStopAlert(error, false, alertKind);
   if (alert) await notifyCollectorStop(mailFile, alert);
   process.exit(1);
 });
