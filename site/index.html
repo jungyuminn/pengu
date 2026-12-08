@@ -20,6 +20,7 @@
     <link rel="preconnect" href="https://raw.communitydragon.org" />
     <link rel="preload" href="https://pengu-stats.pages.dev/stats.json" as="fetch" crossorigin />
     <link rel="preload" href="https://pengu-stats.pages.dev/champions.json" as="fetch" crossorigin />
+    <link rel="preload" href="https://pengu-stats.pages.dev/patches.json" as="fetch" crossorigin />
     <link
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
@@ -260,10 +261,11 @@
       </section>
 
       <section class="panel live" id="tiers" data-i18n-aria="aria.champions" aria-label="챔피언">
+        <div class="section-head" id="statsHead">
+          <h2 id="statsTitle">통계</h2>
+          <div class="patch-pick" hidden data-patch-pick></div>
+        </div>
         <div id="champView" hidden>
-          <div class="section-head">
-            <h2 data-i18n="head.championTier">챔피언 티어</h2>
-          </div>
           <div class="board champ-board">
             <div id="champBoard" class="grade-board"></div>
           </div>
@@ -334,6 +336,7 @@
       <section class="panel" id="augments" hidden aria-labelledby="augTitle">
         <div class="section-head">
           <h2 id="augTitle" data-i18n="head.augmentTier">증강 티어</h2>
+          <div class="patch-pick" hidden data-patch-pick></div>
         </div>
         <div class="board aug-board">
           <input id="augmentSearch" type="search" data-i18n-placeholder="search.augment" placeholder="증강 검색" autocomplete="off" />

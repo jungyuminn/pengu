@@ -593,42 +593,23 @@ body {
 }
 
 .count.is-run {
-  display: inline-flex;
-  align-items: baseline;
-  letter-spacing: 0;
+  position: relative;
+  display: inline-block;
   white-space: nowrap;
   vertical-align: bottom;
 }
 
-.count-ch,
-.count-sep {
-  display: block;
-  text-align: center;
+.count-ghost {
+  visibility: hidden;
 }
 
-.count-ch {
-  width: 1ch;
-}
-
-.count-sep {
-  width: 0.42em;
-}
-
-.count-grow {
-  display: grid;
-  grid-template-columns: 0fr;
-  animation: count-expand 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
-.count-grow > span {
-  min-width: 0;
-  overflow: hidden;
-}
-
-@keyframes count-expand {
-  to {
-    grid-template-columns: 1fr;
-  }
+.count-live {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  white-space: nowrap;
 }
 
 .unit {
@@ -722,6 +703,8 @@ body {
 }
 
 .section-head {
+  position: relative;
+  z-index: 13;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -734,6 +717,111 @@ body {
   font-size: 20px;
   font-weight: 700;
   letter-spacing: -0.02em;
+}
+
+.patch-pick {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+
+.patch-toggle {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: 700 14px/1.2 "Pretendard Variable", sans-serif;
+  cursor: pointer;
+}
+
+.patch-toggle:hover,
+.patch-toggle[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+
+.patch-pop {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 12;
+  min-width: 168px;
+  padding: 10px 0 4px;
+  border: 0;
+  background: transparent;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-6px) scale(0.96);
+  transform-origin: top right;
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s 220ms;
+}
+
+.patch-pop::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 42%, transparent);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  pointer-events: none;
+}
+
+.patch-pop.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s;
+}
+
+.patch-season {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  padding: 8px 14px 2px;
+  color: var(--muted);
+  font: 700 11px/1.3 "Pretendard Variable", sans-serif;
+}
+
+.patch-pop button {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: calc(100% - 8px);
+  margin: 0 4px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font: 600 13px/1.3 "Pretendard Variable", sans-serif;
+  text-align: left;
+  cursor: pointer;
+}
+
+.patch-pop button:hover,
+.patch-pop button:focus-visible {
+  background: color-mix(in srgb, var(--surface-hover) 40%, transparent);
+}
+
+.patch-pop button[aria-checked="true"] .theme-check {
+  opacity: 1;
 }
 
 .legend {
@@ -835,11 +923,6 @@ button:active {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .count-grow {
-    animation: none;
-    grid-template-columns: 1fr;
-  }
-
   .stage-track,
   .pengu-demo,
   .pengu-demo-caption,

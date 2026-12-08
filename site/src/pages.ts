@@ -15,6 +15,11 @@ export function championIdFromHash(raw: string): number | null {
   return Number.isInteger(id) ? id : null;
 }
 
+export function patchFromSearch(search: string): string | null {
+  const value = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search).get("p");
+  return value && /^\d+\.\d+$/.test(value) ? value : null;
+}
+
 export function markNav(page: SitePage): void {
   document.querySelectorAll(".mode-item[data-page]").forEach((item) => {
     if (!(item instanceof HTMLElement)) return;

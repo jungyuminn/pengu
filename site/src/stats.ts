@@ -1,5 +1,7 @@
-export const STATS_URL = "https://pengu-stats.pages.dev/stats.json";
-export const DETAILS_URL = "https://pengu-stats.pages.dev/champions.json";
+import { STATS_ORIGIN } from "./patch-index.js";
+
+export const STATS_URL = `${STATS_ORIGIN}/stats.json`;
+export const DETAILS_URL = `${STATS_ORIGIN}/champions.json`;
 export const DOWNLOADS = {
   windows: { url: "", label: "Windows" },
   mac: { url: "", label: "Mac" },
@@ -193,8 +195,8 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
-export async function loadStats(): Promise<SiteStats> {
-  const response = await fetch(STATS_URL);
+export async function loadStats(url = STATS_URL): Promise<SiteStats> {
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`stats ${response.status}`);
   const data = (await response.json()) as Partial<SiteStats> & { augments?: unknown };
   if (!Array.isArray(data.champions)) throw new Error("stats champions");
@@ -215,8 +217,8 @@ export async function loadStats(): Promise<SiteStats> {
   };
 }
 
-export async function loadDetails(): Promise<Map<number, SiteDetail>> {
-  const response = await fetch(DETAILS_URL);
+export async function loadDetails(url = DETAILS_URL): Promise<Map<number, SiteDetail>> {
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`details ${response.status}`);
   const bundle = (await response.json()) as Record<string, unknown>;
   const details = new Map<number, SiteDetail>();

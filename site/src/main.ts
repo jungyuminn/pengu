@@ -20,7 +20,9 @@ import { bindLocale } from "./locale-ui.js";
 import { localizedName, onLocaleChange } from "./locale.js";
 import { bindMmrPage } from "./mmr-page.js";
 import { bindModes } from "./modes.js";
-import { championIdFromHash, markNav, pageFromHash, type SitePage } from "./pages.js";
+import { championIdFromHash, markNav, pageFromHash, patchFromSearch, type SitePage } from "./pages.js";
+import { indexFromPatch, loadPatchIndex, patchDetailsUrl, patchStatsUrl, type SitePatchIndex } from "./patch-index.js";
+import { bindPatchPick } from "./patch-pick.js";
 import { bindSoonDialog } from "./soon.js";
 import { bindTheme } from "./theme.js";
 import { bindHoverTips } from "./tooltip.js";
@@ -47,6 +49,10 @@ let counted = false;
 let listQuery: string | null = null;
 let champBoardPainted = false;
 let mmrPage: ReturnType<typeof bindMmrPage> | undefined;
+let patchIndex: SitePatchIndex | null = null;
+let currentPatch = "";
+let selectedPatch = "";
+const patchPick = bindPatchPick((patch) => { void selectPatch(patch); });
 
 function queryOf(el: Element | null): string {
   return el instanceof HTMLInputElement ? el.value : "";
@@ -126,7 +132,55 @@ function showPage(page: SitePage): void {
     mmrPage ??= bindMmrPage();
     void mmrPage.open();
   } else mmrPage?.close();
+  paintBoardTitle(page);
   markNav(page);
+}
+
+function paintBoardTitle(page: SitePage): void {
+  const title = document.querySelector("#statsTitle");
+  if (title instanceof HTMLElement) {
+    title.textContent = page === "champions" ? t("head.championTier") : t("nav.stats");
+  }
+}
+
+function askedPatch(): string | null {
+  const asked = patchFromSearch(location.search);
+  return asked && patchIndex?.patches.some((row) => row.patch === asked) ? asked : null;
+}
+
+function rememberPatch(hash = location.hash): void {
+  const url = new URL(location.href);
+  url.hash = hash.startsWith("#") ? hash : `#${hash}`;
+  if (!currentPatch || selectedPatch === currentPatch) url.searchParams.delete("p");
+  else url.searchParams.set("p", selectedPatch);
+  history.replaceState(null, "", url);
+}
+
+async function selectPatch(patch: string): Promise<void> {
+  if (patch === selectedPatch) return;
+  if (patchIndex && !patchIndex.patches.some((row) => row.patch === patch)) return;
+  selectedPatch = patch;
+  rememberPatch();
+  details = null;
+  detailsLoading = null;
+  listQuery = null;
+  champBoardPainted = false;
+  bannerReady = false;
+  itemCatalog = emptyItemCatalog();
+  patchPick.paint(patchIndex, selectedPatch);
+  try {
+    snapshot = await loadStats(patchStatsUrl(selectedPatch, currentPatch));
+    champions = sortChampions(snapshot.champions);
+    if (selected != null && !champions.some((row) => row.id === selected)) selected = null;
+    void loadItemCatalog(snapshot.patch).then(rememberCatalog);
+    void detailsMap().catch(() => { detailsLoading = null; });
+    if (status) status.textContent = "";
+    paint();
+    if (selected != null) void openChampion(selected);
+    else hydrateDetail();
+  } catch {
+    if (status) status.textContent = t("status.failStats");
+  }
 }
 
 function applyHash(): void {
@@ -142,7 +196,8 @@ function applyHash(): void {
 
 async function detailsMap(): Promise<Map<number, SiteDetail>> {
   if (details) return details;
-  detailsLoading ??= loadDetails().then((map) => {
+  const url = patchDetailsUrl(selectedPatch || currentPatch, currentPatch);
+  detailsLoading ??= loadDetails(url).then((map) => {
     details = map;
     return map;
   });
@@ -254,6 +309,8 @@ function relocalize(): void {
   listQuery = null;
   champBoardPainted = false;
   bannerReady = false;
+  paintBoardTitle(pageFromHash(location.hash));
+  patchPick.paint(patchIndex, selectedPatch);
   if (snapshot) void loadItemCatalog(snapshot.patch).then(rememberCatalog);
   paint();
   hydrateDetail();
@@ -270,10 +327,19 @@ async function start(): Promise<void> {
   bindOverlayDemo();
   bindDownloads(DOWNLOADS);
   if (pageFromHash(location.hash) === "mmr") showPage("mmr");
-  void detailsMap().catch(() => { detailsLoading = null; });
   try {
-    snapshot = await loadStats();
+    const [stats, index] = await Promise.all([loadStats(), loadPatchIndex()]);
+    snapshot = stats;
     champions = sortChampions(snapshot.champions);
+    patchIndex = index ?? indexFromPatch(snapshot.patch, snapshot.games);
+    currentPatch = patchIndex?.current ?? snapshot.patch;
+    selectedPatch = askedPatch() ?? currentPatch;
+    patchPick.paint(patchIndex, selectedPatch);
+    if (selectedPatch !== currentPatch) {
+      snapshot = await loadStats(patchStatsUrl(selectedPatch, currentPatch));
+      champions = sortChampions(snapshot.champions);
+    }
+    void detailsMap().catch(() => { detailsLoading = null; });
     void loadItemCatalog(snapshot.patch).then(rememberCatalog);
     void loadAugmentTexts().then((texts) => {
       augmentTexts = texts;
@@ -295,9 +361,13 @@ document.addEventListener("click", (event) => {
   const id = idFrom(event.target);
   if (id != null) {
     bounceChamp(event.target);
-    history.replaceState(null, "", `#c-${id}`);
+    rememberPatch(`#c-${id}`);
     void openChampion(id);
   }
 });
 window.addEventListener("hashchange", applyHash);
+window.addEventListener("popstate", () => {
+  const next = askedPatch() ?? currentPatch;
+  if (next && next !== selectedPatch) void selectPatch(next);
+});
 void start();
