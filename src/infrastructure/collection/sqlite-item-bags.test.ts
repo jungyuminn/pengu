@@ -66,6 +66,26 @@ describe("readChampionBuildRates", () => {
     }
   });
 
+  it.skipIf(!sqlite)("reads saved build rates without scanning unmarked games", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-outcomes-ro-"));
+    dirs.push(dir);
+    const file = path.join(dir, "data.sqlite");
+    const store = new SqliteCollectionStore(file);
+    let written;
+    try {
+      store.addMatch(lcuSample(game(100, 59, [6610, 3053])).sample, "16.22");
+      written = store.rates("16.22").championBuilds;
+    } finally {
+      store.close();
+    }
+    const read = new SqliteCollectionStore(file, { migrate: false, releaseClaims: false, readOnly: true });
+    try {
+      expect(read.rates("16.22").championBuilds).toEqual(written);
+    } finally {
+      read.close();
+    }
+  });
+
   it.skipIf(!sqlite)("counts a bag when the match is saved so publish does not rescan it", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "pengu-item-bags-"));
     dirs.push(dir);

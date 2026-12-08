@@ -4,6 +4,7 @@ import type { CollectionRates } from "../../domain/collection-rates";
 import { canonicalSpellPair } from "../../domain/summoner-spell";
 import { timed } from "./collect-timings";
 import { addMatchBags } from "./sqlite-item-bags";
+import { addMatchOutcomes } from "./sqlite-build-outcomes";
 
 type SqlCount = {
   champion?: number;
@@ -223,6 +224,7 @@ export function addMatchRates(db: DatabaseSync, game: MatchSample, patch: string
     pair.run(patch, row.champion, row.augment, row.holders, row.wins);
   }
   timed("sqlite-bags", () => addMatchBags(db, game, patch));
+  timed("sqlite-outcomes", () => addMatchOutcomes(db, game, patch));
 }
 
 export function latestPatch(db: DatabaseSync): string | null {
