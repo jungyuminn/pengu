@@ -106,6 +106,15 @@ describe("championDetail", () => {
     expect(html).not.toContain("item-arrow");
   });
 
+  it("shows AD instead of the old AD 평타 label", () => {
+    const html = championDetail({
+      ...detail,
+      itemBuilds: [{ label: "AD 평타", id: 3031, sample: 80, eligible: 100, pickRate: 80, winRate: 52, items: [{ id: 3031, name: "무한의 대검", iconUrl: null }] }],
+    }, "16.23", 1);
+    expect(html).toContain('class="build-label">AD</span>');
+    expect(html).not.toContain("AD 평타");
+  });
+
   it("enters with the detail animation and a cacheable skill url", () => {
     const html = championDetail(
       {

@@ -94,7 +94,7 @@ describe("clusterItemBuilds", () => {
         [Style.Attack, { n: 40, wins: 28 }],
       ]),
     );
-    expect(builds.map((row) => row.label)).toEqual(["AD 평타", "AP"]);
+    expect(builds.map((row) => row.label)).toEqual(["AD", "AP"]);
   });
 
   it("ranks Corki's majority AD path first against a tiny higher-win lethality pocket", () => {
@@ -110,7 +110,7 @@ describe("clusterItemBuilds", () => {
         [Style.Mixed, { n: 42086, wins: 21573 }],
       ]),
     );
-    expect(builds.map((row) => row.label)).toEqual(["AD 평타", "방관", "브루저"]);
+    expect(builds.map((row) => row.label)).toEqual(["AD", "방관", "브루저"]);
   });
 
   it("keeps armor and MR responses within the same tank path", () => {

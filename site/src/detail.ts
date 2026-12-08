@@ -31,6 +31,10 @@ function rarityColumns(): [string, string][] {
   ];
 }
 
+function shownBuildLabel(label: string | undefined): string {
+  return label === "AD 평타" ? "AD" : (label ?? "");
+}
+
 function img(url: string | null, name: string, size: number): string {
   if (!url) return "";
   return `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" width="${size}" height="${size}" />`;
@@ -67,10 +71,10 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): strin
   const many = rows.length > 1;
   const cards = (group: SiteNamedIcon[]) => group.map((item) => {
     const name = itemLabel(item, items.names);
-    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch), name, 46)}</div>`;
+    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch), name, 40)}</div>`;
   }).join("");
   const list = rows.map((build) => {
-    const title = build.label || (many
+    const title = shownBuildLabel(build.label) || (many
       ? itemLabel(build.items.find((item) => item.id === build.id) ?? build.items[0] ?? { name: "" }, items.names) || t("detail.core")
       : t("detail.core"));
     const rates = build.pickRate != null && build.winRate != null

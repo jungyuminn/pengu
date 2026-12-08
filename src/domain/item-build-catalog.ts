@@ -1,7 +1,7 @@
 // Finished equipment observed in Mayhem; Data Dragon 16.23.1. Use exact IDs:
 // suffixes alone do not identify mode-specific equipment. Unknown items, recipe
 // parts, starters, consumables, boots and vouchers provide no build evidence.
-export const buildLabels = ["AP", "AD 평타", "방관", "브루저", "탱커", "서포터", "혼합"] as const;
+export const buildLabels = ["AP", "AD", "방관", "브루저", "탱커", "서포터", "혼합"] as const;
 export const enum Style { AP, Attack, Lethality, Fighter, Tank, Support, Mixed }
 export type Defense = "armor" | "mr";
 type Equipment = { style: Style; votes: number; defense?: Defense };

@@ -144,10 +144,10 @@ describe("applyLocalRates", () => {
       championBuilds: [
         { champion: 1, signature: 6695, items: [6695], holders: 3263, winRate: 53.11, pickRate: 3.03, label: "방관" },
         { champion: 1, signature: 3078, items: [3078], holders: 12545, winRate: 51.4, pickRate: 11.64, label: "브루저" },
-        { champion: 1, signature: 3031, items: [3031], holders: 49848, winRate: 51.84, pickRate: 46.27, label: "AD 평타" },
+        { champion: 1, signature: 3031, items: [3031], holders: 49848, winRate: 51.84, pickRate: 46.27, label: "AD" },
       ],
     }, snapshot);
-    expect(detail.itemBuilds?.map((row) => row.label)).toEqual(["AD 평타", "방관", "브루저"]);
+    expect(detail.itemBuilds?.map((row) => row.label)).toEqual(["AD", "방관", "브루저"]);
   });
 
   it("drops personal skill upgrades from champion-detail tables", () => {

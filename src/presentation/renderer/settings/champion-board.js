@@ -399,7 +399,7 @@ function itemBuildSections(detail) {
   if (builds.length) {
     const list = builds.map((build) => {
       const named = build.items.find((item) => item.id === build.id) || build.items[0];
-      const title = build.label || (builds.length > 1 ? named?.name : "코어 아이템") || "코어 아이템";
+      const title = (build.label === "AD 평타" ? "AD" : build.label) || (builds.length > 1 ? named?.name : "코어 아이템") || "코어 아이템";
       const rates = Number.isFinite(build.pickRate) && Number.isFinite(build.winRate)
         ? `<span class="build-rates"><span>승률 <b class="wr-${wrTone(build.winRate)}">${pct(build.winRate, 2)}</b></span><span>픽률 ${pct(build.pickRate, 2)}</span></span>`
         : "";
