@@ -306,7 +306,7 @@ html.me-closed .board {
 .hero-skill {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   color: var(--muted);
 }
 
@@ -350,6 +350,7 @@ html.me-closed .board {
   height: 14px;
   flex-shrink: 0;
   background: currentColor;
+  transform: translateX(-1px);
   -webkit-mask: url("../../../assets/icons/arrow_right.svg") center / contain no-repeat;
   mask: url("../../../assets/icons/arrow_right.svg") center / contain no-repeat;
 }
@@ -463,8 +464,8 @@ html.me-closed .board {
 
 .build-item {
   flex-shrink: 0;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   overflow: hidden;
   border-radius: 8px;
   background: var(--icon-well);
@@ -473,8 +474,8 @@ html.me-closed .board {
 
 .build-item img {
   display: block;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
 }
 
 .build-item:hover {

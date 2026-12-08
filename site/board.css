@@ -84,7 +84,7 @@
 .hero-spells {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
 }
 
 .skill-icon {
@@ -120,9 +120,11 @@
 .skill-arrow {
   width: 10px;
   height: 10px;
+  box-sizing: border-box;
+  flex-shrink: 0;
   border-right: 2px solid var(--muted);
   border-bottom: 2px solid var(--muted);
-  transform: rotate(-45deg);
+  transform: translateX(-2px) rotate(-45deg);
 }
 
 .stats {
@@ -221,8 +223,8 @@
 
 .build-item {
   flex-shrink: 0;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
   overflow: hidden;
   border-radius: 8px;
   background: var(--icon-well);
@@ -231,8 +233,8 @@
 
 .build-item img {
   display: block;
-  width: 46px;
-  height: 46px;
+  width: 40px;
+  height: 40px;
 }
 
 .build-item:hover {
