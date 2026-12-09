@@ -150,6 +150,20 @@ describe("applyLocalRates", () => {
     expect(detail.itemBuilds?.map((row) => row.label)).toEqual(["AD", "방관", "브루저"]);
   });
 
+  it("does not put a tiny below-mean tank above the majority bruiser path", () => {
+    const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
+    snapshot.champions[0]!.winRate = 52.1;
+    const detail = applyLocalChampionDetail(sampleDetail(), {
+      ...rates,
+      championBuilds: [
+        { champion: 1, signature: 6699, items: [6699], holders: 246, winRate: 52.85, pickRate: 28.5, label: "방관" },
+        { champion: 1, signature: 3084, items: [3084], holders: 37, winRate: 48.65, pickRate: 4.3, label: "탱커" },
+        { champion: 1, signature: 6610, items: [6610], holders: 366, winRate: 51.37, pickRate: 42.4, label: "브루저" },
+      ],
+    }, snapshot);
+    expect(detail.itemBuilds?.map((row) => row.label)).toEqual(["방관", "브루저", "탱커"]);
+  });
+
   it("drops personal skill upgrades from champion-detail tables", () => {
     const snapshot = applyLocalRates(identity, rates, "2026-11-28T00:00:00.000Z");
     const detail = applyLocalChampionDetail(sampleDetail(), {

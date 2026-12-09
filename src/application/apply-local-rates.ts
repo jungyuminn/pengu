@@ -120,11 +120,19 @@ function rankChampionBuilds(rows: ChampionBuildRate[], championWinRate?: number 
     const mean = championWinRate != null && Number.isFinite(championWinRate)
       ? championWinRate / 100
       : ranked.reduce((sum, row) => sum + row.winRate! / 100, 0) / ranked.length;
+    const extra = (row: ChampionBuildRate) =>
+      rawScore((row.winRate! / 100) * row.holders, row.holders, mean);
     return [...rows].sort((left, right) => {
-      const diff =
-        rawScore((right.winRate! / 100) * right.holders, right.holders, mean) -
-        rawScore((left.winRate! / 100) * left.holders, left.holders, mean);
-      return diff !== 0 ? diff : left.signature - right.signature;
+      const leftExtra = extra(left);
+      const rightExtra = extra(right);
+      const leftUp = leftExtra > 0;
+      const rightUp = rightExtra > 0;
+      if (leftUp !== rightUp) return leftUp ? -1 : 1;
+      if (leftUp) {
+        const diff = rightExtra - leftExtra;
+        if (diff !== 0) return diff;
+      }
+      return right.holders - left.holders || left.signature - right.signature;
     });
   }
   return [...rows].sort((left, right) => right.holders - left.holders || left.signature - right.signature);
