@@ -10,6 +10,7 @@ import {
   loadDetails,
   loadStats,
   sortChampions,
+  unpinCdragonUrl,
   type SiteChampion,
   type SiteDetail,
   type SiteStats,
@@ -226,6 +227,7 @@ function paintChampion(id: number, map: Map<number, SiteDetail>, enter = true): 
           name: champ ? localizedName(champ.names) : detail.name,
           sample: detail.sample ?? champ?.sample,
           games: snapshot.games,
+          currentPatch,
         },
         enter,
       )
@@ -365,6 +367,14 @@ document.addEventListener("click", (event) => {
     void openChampion(id);
   }
 });
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (!(image instanceof HTMLImageElement) || image.dataset.cdragonTried) return;
+  const next = unpinCdragonUrl(image.src);
+  if (next === image.src) return;
+  image.dataset.cdragonTried = "1";
+  image.src = next;
+}, true);
 window.addEventListener("hashchange", applyHash);
 window.addEventListener("popstate", () => {
   const next = askedPatch() ?? currentPatch;

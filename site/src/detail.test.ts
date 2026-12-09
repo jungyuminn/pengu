@@ -129,5 +129,17 @@ describe("championDetail", () => {
     expect(championDetail(detail, "16.23", 12, {}, false)).not.toContain("detail-enter");
     expect(html).toContain("cdn.communitydragon.org/16.23.1/champion/Annie/ability-icon/q");
     expect(html).not.toContain("communitydragon.org/latest/");
+    expect(
+      championDetail(
+        {
+          ...detail,
+          skillOrder: "Q > W",
+          skills: [{ key: "Q", name: "붕괴", iconUrl: "https://cdn.communitydragon.org/latest/champion/Annie/ability-icon/q" }],
+        },
+        "16.24",
+        12,
+        { currentPatch: "16.24" },
+      ),
+    ).toContain("cdn.communitydragon.org/latest/champion/Annie/ability-icon/q");
   });
 });

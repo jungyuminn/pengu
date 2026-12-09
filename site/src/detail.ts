@@ -21,6 +21,7 @@ export interface DetailTips {
   name?: string;
   sample?: number | null;
   games?: number | null;
+  currentPatch?: string;
 }
 
 function rarityColumns(): [string, string][] {
@@ -40,27 +41,27 @@ function img(url: string | null, name: string, size: number): string {
   return `<img src="${escapeHtml(url)}" alt="${escapeHtml(name)}" width="${size}" height="${size}" />`;
 }
 
-function itemSrc(item: SiteNamedIcon, patch: string): string | null {
-  return remoteIcon(item.iconUrl, patch) ?? (item.id ? itemIconUrl(item.id, patch) : null);
+function itemSrc(item: SiteNamedIcon, patch: string, current = ""): string | null {
+  return remoteIcon(item.iconUrl, patch, current) ?? (item.id ? itemIconUrl(item.id, patch) : null);
 }
 
-function spellSrc(item: SiteNamedIcon, patch: string): string | null {
-  return remoteIcon(item.iconUrl, patch) ?? (item.id ? spellIconUrl(item.id, patch) : null);
+function spellSrc(item: SiteNamedIcon, patch: string, current = ""): string | null {
+  return remoteIcon(item.iconUrl, patch, current) ?? (item.id ? spellIconUrl(item.id, patch) : null);
 }
 
-function skillOrder(detail: SiteDetail, patch: string): string {
+function skillOrder(detail: SiteDetail, patch: string, current = ""): string {
   const keys = detail.skillOrder.split(/\s*>\s*/).map((key) => key.trim()).filter(Boolean);
   if (!keys.length) return "";
   const byKey = new Map(detail.skills.map((skill) => [String(skill.key ?? "").toUpperCase(), skill]));
   const arrow = `<span class="skill-arrow" aria-hidden="true"></span>`;
   return `<span class="hero-skill">${keys.map((key) => {
     const skill = byKey.get(key.toUpperCase());
-    const src = remoteIcon(skill?.iconUrl, patch) ?? (detail.key ? skillIconUrl(detail.key, key, patch) : null);
+    const src = remoteIcon(skill?.iconUrl, patch, current) ?? (detail.key ? skillIconUrl(detail.key, key, patch, current) : null);
     return `<span class="skill-icon">${img(src, skill?.name || key, 28)}<span class="skill-key">${escapeHtml(key)}</span></span>`;
   }).join(arrow)}</span>`;
 }
 
-function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): string {
+function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog, current = ""): string {
   const builds = (detail.itemBuilds ?? []).filter((row) => row.items.length || Number.isFinite(row.winRate));
   const rows = builds.length
     ? builds
@@ -71,7 +72,7 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog): strin
   const many = rows.length > 1;
   const cards = (group: SiteNamedIcon[]) => group.map((item) => {
     const name = itemLabel(item, items.names);
-    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch), name, 40)}</div>`;
+    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch, current), name, 40)}</div>`;
   }).join("");
   const list = rows.map((build) => {
     const title = shownBuildLabel(build.label) || (many
@@ -93,23 +94,30 @@ function augmentRow(
   texts: Map<number, string>,
   names: Map<number, string>,
   patch: string,
+  current = "",
 ): string {
   const description = lookupText(augmentNumericId(row), row.description, texts);
   const id = augmentNumericId(row);
   const name = (id != null ? names.get(id) : undefined) || row.name;
   return `<div class="aug-row"${tipAttr(description)}>
-    ${img(remoteIcon(row.iconUrl, patch), name, 32)}
+    ${img(remoteIcon(row.iconUrl, patch, current), name, 32)}
     <span class="name">${escapeHtml(name)}</span>
     <span class="rates"><span>${t("detail.win")} ${pct(row.winRate)}</span><span>${t("detail.pick")} ${pct(row.pickRate, 2)}</span></span>
     ${gradeMark(row.grade)}
   </div>`;
 }
 
-function augmentSections(detail: SiteDetail, texts: Map<number, string>, names: Map<number, string>, patch: string): string {
+function augmentSections(
+  detail: SiteDetail,
+  texts: Map<number, string>,
+  names: Map<number, string>,
+  patch: string,
+  current = "",
+): string {
   if (!detail.augments.length) return "";
   return `<section class="section"><div class="rarity-grid">${rarityColumns().map(([rarity, title]) => {
     const rows = detail.augments.filter((row) => row.rarity === rarity).slice(0, 10);
-    const body = rows.length ? rows.map((row) => augmentRow(row, texts, names, patch)).join("") : `<p class="empty">-</p>`;
+    const body = rows.length ? rows.map((row) => augmentRow(row, texts, names, patch, current)).join("") : `<p class="empty">-</p>`;
     return `<div class="rarity-col ${rarity}"><h3>${title}</h3><div class="aug-list">${body}</div></div>`;
   }).join("")}</div></section>`;
 }
@@ -131,8 +139,9 @@ export function championDetail(
   tips: DetailTips = {},
   enter = true,
 ): string {
+  const current = tips.currentPatch ?? "";
   const spells = detail.summoners
-    .map((item) => img(spellSrc(item, patch), item.name || String(item.id ?? ""), 28))
+    .map((item) => img(spellSrc(item, patch, current), item.name || String(item.id ?? ""), 28))
     .join("");
   const name = tips.name || detail.name;
   return `<article class="detail-card${enter ? " detail-enter" : ""}">
@@ -143,7 +152,7 @@ export function championDetail(
       </span>
       <div>
         <h2>${escapeHtml(name)}</h2>
-        <div class="hero-meta">${skillOrder(detail, patch)}${spells ? `<span class="hero-spells">${spells}</span>` : ""}</div>
+        <div class="hero-meta">${skillOrder(detail, patch, current)}${spells ? `<span class="hero-spells">${spells}</span>` : ""}</div>
       </div>
     </header>
     <dl class="stats">
@@ -152,7 +161,7 @@ export function championDetail(
       <div class="stat"><dt>${t("detail.pick")}</dt><dd>${pct(detail.pickRate, 2)}</dd></div>
       <div class="stat"><dt>${t("detail.sample")}</dt><dd>${pickSample(detail, tips)}</dd></div>
     </dl>
-    ${augmentSections(detail, tips.augments ?? new Map(), tips.augmentNames ?? new Map(), patch)}
-    ${coreItems(detail, patch, tips.items ?? emptyItemCatalog())}
+    ${augmentSections(detail, tips.augments ?? new Map(), tips.augmentNames ?? new Map(), patch, current)}
+    ${coreItems(detail, patch, tips.items ?? emptyItemCatalog(), current)}
   </article>`;
 }

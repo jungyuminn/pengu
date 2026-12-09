@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { championIconUrl, ddragonCdn, itemIconUrl, pinCdragonUrl, skillIconUrl, unwrapDetail } from "./stats";
+import {
+  championIconUrl,
+  ddragonCdn,
+  itemIconUrl,
+  pinCdragonUrl,
+  skillIconUrl,
+  unpinCdragonUrl,
+  unwrapDetail,
+} from "./stats";
 
 describe("ddragonCdn", () => {
   it("uses the patch major.minor", () => {
@@ -22,6 +30,35 @@ describe("icons", () => {
 
   it("builds an item url from the patch", () => {
     expect(itemIconUrl(3118, "16.23")).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3118.png");
+  });
+
+  it("keeps latest community dragon urls on the live patch", () => {
+    const latest = "https://cdn.communitydragon.org/latest/champion/Annie/ability-icon/q";
+    const raw = "https://raw.communitydragon.org/latest/game/assets/ux/kiwi/augments/icons/bees_large.png";
+    expect(pinCdragonUrl(latest, "16.24", "16.24")).toBe(latest);
+    expect(pinCdragonUrl(raw, "16.24", "16.24")).toBe(raw);
+    expect(skillIconUrl("Annie", "Q", "16.24", "16.24")).toBe(latest);
+  });
+
+  it("pins archived community dragon dumps", () => {
+    expect(pinCdragonUrl("https://cdn.communitydragon.org/latest/champion/Annie/ability-icon/q", "16.23", "16.24")).toBe(
+      "https://cdn.communitydragon.org/16.23.1/champion/Annie/ability-icon/q",
+    );
+    expect(pinCdragonUrl("https://raw.communitydragon.org/latest/game/x.png", "16.23", "16.24")).toBe(
+      "https://raw.communitydragon.org/16.23/game/x.png",
+    );
+    expect(skillIconUrl("Annie", "Q", "16.23", "16.24")).toBe(
+      "https://cdn.communitydragon.org/16.23.1/champion/Annie/ability-icon/q",
+    );
+  });
+
+  it("unpins a missing community dragon dump back to latest", () => {
+    expect(unpinCdragonUrl("https://cdn.communitydragon.org/16.24.1/champion/Annie/ability-icon/q")).toBe(
+      "https://cdn.communitydragon.org/latest/champion/Annie/ability-icon/q",
+    );
+    expect(unpinCdragonUrl("https://raw.communitydragon.org/16.24/game/assets/ux/kiwi/augments/icons/bees_large.png")).toBe(
+      "https://raw.communitydragon.org/latest/game/assets/ux/kiwi/augments/icons/bees_large.png",
+    );
   });
 });
 

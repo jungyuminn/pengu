@@ -149,13 +149,20 @@ export function ddragonCdn(patch: string): string {
   return `https://ddragon.leagueoflegends.com/cdn/${version}`;
 }
 
-export function pinCdragonUrl(url: string, patch: string): string {
+export function pinCdragonUrl(url: string, patch: string, current = ""): string {
   const match = /^(\d+\.\d+)/.exec(patch.trim());
   if (!match) return url;
+  if (current && patch === current) return url;
   const minor = match[1];
   return url
     .replace(/cdn\.communitydragon\.org\/latest\b/gi, `cdn.communitydragon.org/${minor}.1`)
     .replace(/raw\.communitydragon\.org\/latest\b/gi, `raw.communitydragon.org/${minor}`);
+}
+
+export function unpinCdragonUrl(url: string): string {
+  return url
+    .replace(/cdn\.communitydragon\.org\/\d+\.\d+(?:\.\d+)?\b/gi, "cdn.communitydragon.org/latest")
+    .replace(/raw\.communitydragon\.org\/\d+\.\d+(?:\.\d+)?\b/gi, "raw.communitydragon.org/latest");
 }
 
 export function championIconUrl(
@@ -180,15 +187,16 @@ export function spellIconUrl(id: number, patch: string): string | null {
   return file ? `${ddragonCdn(patch)}/img/spell/${file}.png` : null;
 }
 
-export function skillIconUrl(championKey: string, key: string, patch = ""): string {
+export function skillIconUrl(championKey: string, key: string, patch = "", current = ""): string {
   const match = /^(\d+\.\d+)/.exec(patch.trim());
-  const version = match ? `${match[1]}.1` : "latest";
+  const live = Boolean(current && patch === current);
+  const version = !live && match ? `${match[1]}.1` : "latest";
   return `https://cdn.communitydragon.org/${version}/champion/${encodeURIComponent(championKey)}/ability-icon/${key.toLowerCase()}`;
 }
 
-export function remoteIcon(url: string | null | undefined, patch = ""): string | null {
+export function remoteIcon(url: string | null | undefined, patch = "", current = ""): string | null {
   if (!url || !/^https?:\/\//i.test(url)) return null;
-  return pinCdragonUrl(url, patch);
+  return pinCdragonUrl(url, patch, current);
 }
 
 function numberOrNull(value: unknown): number | null {
