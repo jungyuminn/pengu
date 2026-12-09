@@ -1,4 +1,5 @@
 import type { MatchSample } from "../domain/collection-match";
+import { gqFinishJob } from "./gq-finish-job";
 import { recordCount, timed, timedAsync } from "../infrastructure/collection/collect-timings";
 import { fetchGqMayhemPage, gqNextPage, gqRetryable, GqHttpError } from "../infrastructure/collection/ggq-client";
 import type { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
@@ -90,9 +91,13 @@ export async function crawlGqMatches(
     }
     const rows = item.rows ?? [];
     recordCount("job-ggq-history");
-    const added = timed("ggq-ingest", () => store.ingestGqPage(rows));
+    const { added, live } = timed("ggq-ingest", () => store.ingestGqPage(rows));
     for (const sample of added) options.onSaved?.(sample);
-    if (added.length === 0) {
+    const finish = gqFinishJob(added.length, live, store.gqParkEmpty());
+    if (finish === "park") {
+      recordCount("ggq-park-empty");
+      store.parkGqJob(item.job.puuid);
+    } else if (finish === "done") {
       recordCount("ggq-skip-empty");
       store.completeGqJob(item.job.puuid, null);
     } else {

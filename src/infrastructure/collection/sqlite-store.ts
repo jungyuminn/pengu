@@ -14,8 +14,8 @@ import { prepareChampionBags, readChampionBuildRates } from "./sqlite-item-bags"
 import { readBuildOutcomes, syncBuildOutcomes } from "./sqlite-build-outcomes";
 import { ggqSample } from "./ggq-sample";
 import {
-  completeGqJob, ensureGqQueue, hasGqPending, listPeerPuuids, releaseGqClaims, releaseGqJob,
-  resetGqFront, seedGqHot, seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqJob,
+  completeGqJob, ensureGqQueue, gqParkEmpty, hasGqPending, listPeerPuuids, parkGqJob, releaseGqClaims,
+  releaseGqJob, resetGqFront, seedGqHot, seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqJob,
 } from "./sqlite-ggq";
 
 export interface CollectionRun {
@@ -35,9 +35,11 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     return this.transaction(() => this.save(game, patch));
   }
 
-  ingestGqPage(rows: readonly unknown[]): MatchSample[] {
+  ingestGqPage(rows: readonly unknown[]): { added: MatchSample[]; live: number } {
     const added: MatchSample[] = [];
+    let live = 0;
     const floor = this.latestPatch();
+    const pinned = Boolean(process.env.PENGU_GGQ_FLOOR?.trim());
     this.transaction(() => {
       ensureGqQueue(this.db);
       const peer = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
@@ -50,6 +52,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
             recordCount("ggq-old-patch");
             continue;
           }
+          live += 1;
           if (this.save(mapped.sample, patch)) {
             added.push(mapped.sample);
             recordCount("ggq-added");
@@ -68,7 +71,11 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
       }
       seedGqHot(this.db, hot);
     });
-    return added;
+    if (!pinned && floor && added.some(game => comparePatches(samplePatch(game, game.gameId), floor) > 0)) {
+      recordCount("ggq-new-patch");
+      this.resetGqFront();
+    }
+    return { added, live };
   }
 
   rememberPeers(entries: ReadonlyArray<readonly [ref: string, puuid: string]>) {
@@ -111,6 +118,14 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
 
   resetGqFront(): number {
     return this.transaction(() => resetGqFront(this.db));
+  }
+
+  gqParkEmpty(): boolean {
+    return this.transaction(() => gqParkEmpty(this.db));
+  }
+
+  parkGqJob(puuid: string): void {
+    this.transaction(() => parkGqJob(this.db, puuid));
   }
 
   takeGqJob(): { puuid: string; page: number } | null {
@@ -296,7 +311,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
   }
 
   latestPatch(): string | null {
-    return latestPatch(this.db);
+    return process.env.PENGU_GGQ_FLOOR?.trim() || latestPatch(this.db);
   }
 
   patchGames(patch: string): number {

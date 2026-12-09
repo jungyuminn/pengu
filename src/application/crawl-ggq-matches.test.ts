@@ -9,6 +9,14 @@ import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store
 
 const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
 
+function drainGq(store: SqliteCollectionStore) {
+  for (;;) {
+    const job = store.takeGqJob();
+    if (!job) break;
+    store.completeGqJob(job.puuid, null);
+  }
+}
+
 function gqMatch(id: number, accounts: string[], version = "16.23.1") {
   return {
     gameId: id, gameVersion: version, platformId: "KR", queueId: 2400, gameMode: "KIWI",
@@ -55,6 +63,103 @@ describe.skipIf(!sqlite)("GGQ crawl", () => {
       store.ingestGqPage([gqMatch(51, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "16.22.1")]);
       expect(store.stats("16.23").games).toBe(1);
       expect(store.stats("16.22").games).toBe(0);
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("rewinds finished accounts when a newer patch is saved", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-rewind-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      drainGq(store);
+      expect(store.takeGqJob()).toBeNull();
+      store.ingestGqPage([gqMatch(60, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "16.24.1")]);
+      expect(store.gqParkEmpty()).toBe(true);
+      expect(store.takeGqJob()).not.toBeNull();
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("marks an all-old page done before a new-patch rewind", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-old-done-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      drainGq(store);
+      store.seedGqHot(["z"]);
+      let pages = 0;
+      await crawlGqMatches(store, () => pages >= 1 && !store.hasGqPending(), {
+        concurrency: 1,
+        fetchPage: async () => {
+          pages += 1;
+          return [gqMatch(40, ["z", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "16.22.1")];
+        },
+      });
+      expect(pages).toBe(1);
+      expect(store.takeGqJob()).toBeNull();
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("parks an all-old page after a new-patch rewind", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-park-old-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      drainGq(store);
+      store.ingestGqPage([gqMatch(60, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"], "16.24.1")]);
+      drainGq(store);
+      store.seedGqHot(["wait"]);
+      let pages = 0;
+      await crawlGqMatches(store, () => pages >= 1, {
+        concurrency: 1,
+        fetchPage: async () => {
+          pages += 1;
+          return [gqMatch(50, ["wait", "a", "b", "c", "d", "e", "f", "g", "h", "i"])];
+        },
+      });
+      expect(pages).toBe(1);
+      expect(store.takeGqJob()?.puuid).toBe("wait");
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("marks a current-patch duplicate page done even after rewind", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-dup-done-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("seed"), "seed"]]);
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      drainGq(store);
+      store.resetGqFront();
+      drainGq(store);
+      store.seedGqHot(["z"]);
+      let pages = 0;
+      await crawlGqMatches(store, () => pages >= 1 && !store.hasGqPending(), {
+        concurrency: 1,
+        fetchPage: async () => {
+          pages += 1;
+          return [gqMatch(50, ["z", "a", "b", "c", "d", "e", "f", "g", "h", "i"])];
+        },
+      });
+      expect(pages).toBe(1);
+      expect(store.takeGqJob()).toBeNull();
     } finally {
       store.close();
       await rm(dir, { recursive: true, force: true });
