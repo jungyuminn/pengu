@@ -7,7 +7,7 @@ export function collectorStopAlert(error: unknown, aborted = false, kind = ""): 
   if (text.includes("64자리 시드") || text.includes("알림 메일")) return null;
   if (kind === "ggq") return ggqStopAlert(text);
   if (text === "LCU timeout" || /timeout/i.test(text)) return "롤 클라이언트가 응답하지 않아 수집기가 멈췄습니다.";
-  if (/ECONNREFUSED|ECONNRESET|ENOTFOUND|EPIPE/.test(text)) {
+  if (/ECONNREFUSED|ECONNRESET|EADDRINUSE|ENOTFOUND|EPIPE/.test(text)) {
     return "롤 클라이언트 연결이 끊겨 수집기가 멈췄습니다.";
   }
   if (/^LCU 429\b/.test(text) || text.includes("LCU 요청 대기")) {

@@ -32,6 +32,17 @@ describe("collection LCU session", () => {
     expect(budget.blockUntil).toHaveBeenCalledTimes(1);
   });
 
+  it("retries connect EADDRINUSE on the same request", async () => {
+    vi.spyOn(lockfile, "readLockfile").mockResolvedValue({ port: 1, password: "fixture" });
+    const request = vi.spyOn(lcu, "lcuRequest")
+      .mockRejectedValueOnce(new Error("connect EADDRINUSE 127.0.0.1:49439"))
+      .mockResolvedValue({ puuid: "seed" });
+    const budget = { reserveRequest: vi.fn(() => 0), blockUntil: vi.fn() };
+    const session = await connectCollectionLcu(budget);
+    expect(session.puuid).toBe("seed");
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("retries an LCU timeout on the same request", async () => {
     vi.spyOn(lockfile, "readLockfile").mockResolvedValue({ port: 1, password: "fixture" });
     const request = vi.spyOn(lcu, "lcuRequest")

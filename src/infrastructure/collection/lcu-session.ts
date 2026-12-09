@@ -69,7 +69,7 @@ function isTransientLcu(error: unknown): boolean {
   if (error instanceof LcuHttpError) return false;
   const text = error instanceof Error ? error.message : String(error);
   return text === "LCU timeout"
-    || /ECONNRESET|ECONNREFUSED|EPIPE|ETIMEDOUT|socket hang up/i.test(text);
+    || /ECONNRESET|ECONNREFUSED|EADDRINUSE|EPIPE|ETIMEDOUT|socket hang up/i.test(text);
 }
 
 function retryWait(retry: number): number {

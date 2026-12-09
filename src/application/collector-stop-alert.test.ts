@@ -15,6 +15,9 @@ describe("collectorStopAlert", () => {
     expect(collectorStopAlert(new Error("connect ECONNREFUSED 127.0.0.1:1234"))).toBe(
       "롤 클라이언트 연결이 끊겨 수집기가 멈췄습니다.",
     );
+    expect(collectorStopAlert(new Error("connect EADDRINUSE 127.0.0.1:49439"))).toBe(
+      "롤 클라이언트 연결이 끊겨 수집기가 멈췄습니다.",
+    );
     expect(collectorStopAlert(new Error("LCU 429"))).toBe("롤 클라이언트 요청이 막혀 수집기가 멈췄습니다.");
   });
 
