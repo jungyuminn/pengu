@@ -59,4 +59,27 @@ describe("champion search", () => {
     expect(matchesChampionSearch(cait, "케틀")).toBe(true);
     expect(matchesChampionSearch(tf, "페이트")).toBe(true);
   });
+
+  it("treats glued choseong as the two consonants", () => {
+    const gragas = championSearchText({
+      id: 79,
+      key: "Gragas",
+      names: { ko: "그라가스", en: "Gragas" },
+    });
+    const thresh = championSearchText({
+      id: 412,
+      key: "Thresh",
+      names: { ko: "쓰레쉬", en: "Thresh" },
+    });
+    const garen = championSearchText({
+      id: 86,
+      key: "Garen",
+      names: { ko: "가렌", en: "Garen" },
+    });
+    expect(matchesChampionSearch(gragas, "ㄳ")).toBe(true);
+    expect(matchesChampionSearch(gragas, "ㄱㅅ")).toBe(true);
+    expect(matchesChampionSearch(thresh, "ㅅㅅ")).toBe(true);
+    expect(matchesChampionSearch(garen, "ㄳ")).toBe(false);
+  });
 });
+

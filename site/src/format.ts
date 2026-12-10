@@ -5,6 +5,26 @@ const CLIENT_MAJOR_MIN = 15;
 const CLIENT_MAJOR_MAX = 19;
 const CHOSEONG = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
 const LEADING_JAMO = "ᄀᄁᄂᄃᄄᄅᄆᄇᄈᄉᄊᄋᄌᄍᄎᄏᄐᄑᄒ";
+const TRAILING_JAMO = "ᆨᆩᆪᆫᆬᆭᆮᆯᆰᆱᆲᆳᆴᆵᆶᆷᆸᆹᆺᆻᆼᆽᆾᆿᇀᇁᇂ";
+const TRAILING_COMPAT = ["ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
+const JAMO_CLUSTERS: Record<string, string> = {
+  ㄲ: "ㄱㄱ",
+  ㄳ: "ㄱㅅ",
+  ㄵ: "ㄴㅈ",
+  ㄶ: "ㄴㅎ",
+  ㄸ: "ㄷㄷ",
+  ㄺ: "ㄹㄱ",
+  ㄻ: "ㄹㅁ",
+  ㄼ: "ㄹㅂ",
+  ㄽ: "ㄹㅅ",
+  ㄾ: "ㄹㅌ",
+  ㄿ: "ㄹㅍ",
+  ㅀ: "ㄹㅎ",
+  ㅃ: "ㅂㅂ",
+  ㅄ: "ㅂㅅ",
+  ㅆ: "ㅅㅅ",
+  ㅉ: "ㅈㅈ",
+};
 
 export function patchLabel(patch: string): string {
   const trimmed = patch.trim();
@@ -98,8 +118,27 @@ export function tipAttr(text: string | null | undefined): string {
   return ` data-tip="${escapeHtml(text).replaceAll("\n", "&#10;")}"`;
 }
 
+export function tipAttrs(
+  title: string | null | undefined,
+  body: string | null | undefined,
+  kind?: "item" | "augment",
+): string {
+  const name = title?.trim() ?? "";
+  const text = body?.trim() ?? "";
+  if (!name && !text) return "";
+  const parts: string[] = [];
+  if (kind) parts.push(`data-tip-kind="${kind}"`);
+  if (name) parts.push(`data-tip-title="${escapeHtml(name)}"`);
+  parts.push(tipAttr(text || name).trim());
+  return ` ${parts.join(" ")}`;
+}
+
+export function expandJamoClusters(value: string): string {
+  return [...value].map((char) => JAMO_CLUSTERS[char] ?? char).join("");
+}
+
 export function normalizeSearch(value: string): string {
-  return toCompatJamo(value.normalize("NFKC").toLowerCase()).replace(
+  return expandJamoClusters(toCompatJamo(value.normalize("NFKC").toLowerCase())).replace(
     /[\s"'`~!@#$%^&*()[\]{};:,.<>/?\\|_+=-]+/g,
     "",
   );
@@ -128,7 +167,12 @@ function toCompatJamo(value: string): string {
   let result = "";
   for (const char of value) {
     const lead = LEADING_JAMO.indexOf(char);
-    result += lead >= 0 ? (CHOSEONG[lead] ?? char) : char;
+    if (lead >= 0) {
+      result += CHOSEONG[lead] ?? char;
+      continue;
+    }
+    const trail = TRAILING_JAMO.indexOf(char);
+    result += trail >= 0 ? (TRAILING_COMPAT[trail] ?? char) : char;
   }
   return result;
 }

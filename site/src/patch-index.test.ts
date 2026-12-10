@@ -5,7 +5,6 @@ import {
   indexFromPatch,
   parsePatchIndex,
   patchDetailsUrl,
-  patchPickLabel,
   patchStatsUrl,
   seasonLabel,
   seasonOf,
@@ -61,10 +60,9 @@ describe("seasonOf", () => {
 });
 
 describe("patch labels", () => {
-  it("shows the Riot patch number with the season", () => {
-    expect(patchPickLabel(3, "16.23")).toBe("시즌3 · 26.23");
-    expect(patchPickLabel(0, "16.2")).toBe("프리시즌 · 26.2");
+  it("keeps season names for the menu groups", () => {
     expect(seasonLabel(3)).toBe("시즌3");
+    expect(seasonLabel(0)).toBe("프리시즌");
   });
 });
 

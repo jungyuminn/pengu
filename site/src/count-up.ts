@@ -2,8 +2,15 @@ export function formatCount(current: number): string {
   return Math.round(Math.max(0, current)).toLocaleString("ko-KR");
 }
 
-export function easeOutCubic(t: number): number {
-  return 1 - (1 - t) ** 3;
+export function countStart(raw: number): number {
+  const n = Math.round(Math.max(0, raw));
+  if (n < 10) return 0;
+  return 10 ** (String(n).length - 1);
+}
+
+export function easeOut(t: number): number {
+  const x = Math.min(1, Math.max(0, t));
+  return 1 - (1 - x) ** 1.25;
 }
 
 export function countUp(el: HTMLElement, formatted: string): void {
@@ -12,6 +19,7 @@ export function countUp(el: HTMLElement, formatted: string): void {
     el.textContent = formatted;
     return;
   }
+  const from = countStart(raw);
   el.dataset.counting = "1";
   el.setAttribute("aria-label", formatted);
   el.classList.add("is-run");
@@ -21,19 +29,17 @@ export function countUp(el: HTMLElement, formatted: string): void {
   ghost.textContent = formatted;
   const live = document.createElement("span");
   live.className = "count-live";
-  live.textContent = formatCount(0);
+  live.textContent = formatCount(from);
   el.replaceChildren(ghost, live);
   const start = performance.now();
-  const duration = 1800;
+  const duration = 2600;
   const tick = (now: number): void => {
     const t = Math.min(1, (now - start) / duration);
+    live.textContent = formatCount(from + (raw - from) * easeOut(t));
     if (t < 1) {
-      live.textContent = formatCount(raw * easeOutCubic(t));
       requestAnimationFrame(tick);
       return;
     }
-    el.classList.remove("is-run");
-    el.textContent = formatted;
     delete el.dataset.counting;
   };
   requestAnimationFrame(tick);

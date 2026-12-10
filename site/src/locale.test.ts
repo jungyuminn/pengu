@@ -13,10 +13,10 @@ describe("locale", () => {
 
   it("switches copy and champion names", () => {
     expect(currentLocale()).toBe("ko");
-    expect(t("nav.stats")).toBe("통계");
+    expect(t("nav.stats")).toBe("전체 통계");
     expect(localizedName({ ko: "애니", en: "Annie" })).toBe("애니");
     applyLocale("en");
-    expect(t("nav.stats")).toBe("Stats");
+    expect(t("nav.stats")).toBe("Overall stats");
     expect(t("mmr.title.season", { n: 3 })).toBe("Season 3 Mayhem MMR");
     expect(localizedName({ ko: "애니", en: "Annie" })).toBe("Annie");
     expect(displayRank("실버 III")).toBe("Silver III");

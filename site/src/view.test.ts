@@ -28,6 +28,19 @@ describe("bannerTrack", () => {
 });
 
 describe("championGradeBoard", () => {
+  it("filters chips by search without changing ranks", () => {
+    const html = championGradeBoard(
+      [champ(1, "B"), champ(2, "S"), champ(3, "A")],
+      2,
+      "",
+      null,
+      "챔2",
+    );
+    expect(html).toContain('data-id="2"');
+    expect(html).not.toContain('data-id="1"');
+    expect(html).not.toContain('data-id="3"');
+  });
+
   it("puts champions in S A B C rows as chips", () => {
     const html = championGradeBoard([champ(1, "B"), champ(2, "S"), champ(3, "A")], 2);
     expect(html.indexOf('data-grade="S"')).toBeLessThan(html.indexOf('data-grade="A"'));

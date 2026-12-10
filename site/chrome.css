@@ -217,6 +217,7 @@ body {
 .mode {
   display: inline-flex;
   align-items: center;
+  gap: 0.35em;
   height: 32px;
   padding: 0 10px;
   border: 0;
@@ -228,14 +229,12 @@ body {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transform: none;
   transform-origin: center center;
 }
 
 .mode:hover,
 .mode:focus-visible,
 .mode:active {
-  transform: none;
   color: var(--text);
   background: var(--surface-hover);
 }
@@ -349,11 +348,11 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-6px) scale(0.96);
+  transform: translateY(-4px) scale(0.64);
   transition:
-    opacity 160ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s 220ms;
+    opacity 0.1s ease 0.06s,
+    transform 0.18s cubic-bezier(0.4, 0, 0.7, 1),
+    visibility 0s 0.18s;
 }
 
 .theme-pop {
@@ -364,7 +363,7 @@ body {
 
 .mode-pop {
   left: 0;
-  min-width: 148px;
+  min-width: 176px;
   transform-origin: top left;
 }
 
@@ -391,21 +390,23 @@ body {
   pointer-events: auto;
   transform: none;
   transition:
-    opacity 160ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.1s ease,
+    transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1),
     visibility 0s;
 }
 
 @media (hover: hover) {
   .mode-wrap:hover .mode-pop,
-  .mode-wrap:focus-within .mode-pop {
+  .mode-wrap:focus-within .mode-pop,
+  .patch-pick:hover .patch-pop,
+  .patch-pick:focus-within .patch-pop {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
     transform: none;
     transition:
-      opacity 160ms ease,
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.1s ease,
+      transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1),
       visibility 0s;
   }
 }
@@ -438,14 +439,18 @@ body {
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
-  transform: none;
+  transform-origin: center center;
 }
 
 .theme-pop button:hover,
+.theme-pop button:focus-visible,
+.theme-pop button:active {
+  background: color-mix(in srgb, var(--surface-hover) 40%, transparent);
+}
+
 .mode-pop .mode-item:hover,
 .mode-pop .mode-item:focus-visible,
 .mode-pop .mode-item:active {
-  transform: none;
   background: color-mix(in srgb, var(--surface-hover) 40%, transparent);
 }
 
@@ -455,12 +460,19 @@ body {
   width: 19px;
   height: 19px;
   color: var(--accent);
-  opacity: 0;
 }
 
-.theme-pop button[aria-checked="true"] .theme-check,
-.mode-pop .mode-item[aria-checked="true"] .theme-check {
-  opacity: 1;
+.theme-check path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  transition: none;
+}
+
+.theme-pop button[aria-checked="true"] .theme-check path,
+.mode-pop .mode-item[aria-checked="true"] .theme-check path,
+.patch-pop button[aria-checked="true"] .theme-check path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 0.16s ease-out;
 }
 
 [data-theme="dark"] .icon-sun,
@@ -706,23 +718,38 @@ body {
   position: relative;
   z-index: 13;
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
+  align-items: center;
+  justify-content: flex-start;
   gap: 16px;
   margin-bottom: 12px;
 }
 
 .section-head h2 {
   margin: 0;
-  font-size: 20px;
+  font-size: 1.15rem;
   font-weight: 700;
-  letter-spacing: -0.02em;
+}
+
+.board-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.board-bar {
+  position: relative;
+  z-index: 13;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
 }
 
 .patch-pick {
   position: relative;
   flex: none;
-  margin-left: auto;
 }
 
 .patch-toggle {
@@ -736,9 +763,12 @@ body {
   color: var(--text);
   font: 700 14px/1.2 "Pretendard Variable", sans-serif;
   cursor: pointer;
+  transform-origin: center center;
 }
 
 .patch-toggle:hover,
+.patch-pick:hover .patch-toggle,
+.patch-pick:focus-within .patch-toggle,
 .patch-toggle[aria-expanded="true"] {
   background: var(--surface-hover);
 }
@@ -746,21 +776,21 @@ body {
 .patch-pop {
   position: absolute;
   top: 100%;
-  right: 0;
+  left: 0;
   z-index: 12;
   min-width: 168px;
-  padding: 10px 0 4px;
+  padding: 6px 0 0;
   border: 0;
   background: transparent;
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transform: translateY(-6px) scale(0.96);
-  transform-origin: top right;
+  transform: translateY(-4px) scale(0.64);
+  transform-origin: top left;
   transition:
-    opacity 160ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0s 220ms;
+    opacity 0.1s ease 0.06s,
+    transform 0.18s cubic-bezier(0.4, 0, 0.7, 1),
+    visibility 0s 0.18s;
 }
 
 .patch-pop::before {
@@ -776,14 +806,24 @@ body {
   pointer-events: none;
 }
 
+.patch-pop-scroll {
+  position: relative;
+  z-index: 1;
+  max-height: min(280px, calc(100vh - 160px));
+  overflow-y: auto;
+  padding: 10px 0 4px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
 .patch-pop.is-open {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
   transform: none;
   transition:
-    opacity 160ms ease,
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.1s ease,
+    transform 0.42s cubic-bezier(0.22, 1.25, 0.36, 1),
     visibility 0s;
 }
 
@@ -813,15 +853,12 @@ body {
   font: 600 13px/1.3 "Pretendard Variable", sans-serif;
   text-align: left;
   cursor: pointer;
+  transform-origin: center center;
 }
 
 .patch-pop button:hover,
 .patch-pop button:focus-visible {
   background: color-mix(in srgb, var(--surface-hover) 40%, transparent);
-}
-
-.patch-pop button[aria-checked="true"] .theme-check {
-  opacity: 1;
 }
 
 .legend {
@@ -877,8 +914,6 @@ body {
 
   .section-head {
     align-items: flex-start;
-    flex-direction: column;
-    gap: 10px;
   }
 }
 
@@ -903,6 +938,23 @@ a:active,
 button:active {
   z-index: 2;
   transform: translateY(-1px) scale(0.98);
+  transition-duration: 0.12s;
+}
+
+.mode:is(:hover, :focus-visible),
+.mode-pop .mode-item:is(:hover, :focus-visible),
+.theme-pop button:is(:hover, :focus-visible),
+.patch-toggle:is(:hover, :focus-visible, [aria-expanded="true"]),
+.patch-pop button:is(:hover, :focus-visible) {
+  transform: scale(0.97);
+}
+
+.mode:active,
+.mode-pop .mode-item:active,
+.theme-pop button:active,
+.patch-toggle:active,
+.patch-pop button:active {
+  transform: scale(0.95);
   transition-duration: 0.12s;
 }
 
@@ -941,7 +993,10 @@ button:active {
   .theme-pop,
   .theme-pop.is-open,
   .mode-pop,
-  .mode-pop.is-open {
+  .mode-pop.is-open,
+  .patch-pop,
+  .patch-pop.is-open {
+    animation: none;
     transform: none;
     transition: none;
   }
@@ -951,8 +1006,21 @@ button:active {
   a:hover,
   button:hover,
   a:active,
-  button:active {
+  button:active,
+  .mode:is(:hover, :focus-visible, :active),
+  .mode-pop .mode-item:is(:hover, :focus-visible, :active),
+  .theme-pop button:is(:hover, :focus-visible, :active),
+  .patch-toggle:is(:hover, :focus-visible, :active, [aria-expanded="true"]),
+  .patch-pop button:is(:hover, :focus-visible, :active) {
     transform: none;
+    animation: none;
+  }
+
+  .theme-check path,
+  .theme-pop button[aria-checked="true"] .theme-check path,
+  .mode-pop .mode-item[aria-checked="true"] .theme-check path,
+  .patch-pop button[aria-checked="true"] .theme-check path {
+    transition: none;
   }
 
   .mode-soon::backdrop {

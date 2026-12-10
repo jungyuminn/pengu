@@ -35,7 +35,11 @@ describe("championDetail", () => {
       },
       augments: new Map([[1004, "궁극기를 사용할 수 없습니다."]]),
     });
-    expect(html).toContain('data-tip="악의&#10;주문력이 증가합니다."');
+    expect(html).toContain('data-tip-kind="item"');
+    expect(html).toContain('data-tip-title="악의"');
+    expect(html).toContain('data-tip="주문력이 증가합니다."');
+    expect(html).toContain('data-tip-kind="augment"');
+    expect(html).toContain('data-tip-title="기본으로 돌아가기"');
     expect(html).toContain('data-tip="궁극기를 사용할 수 없습니다."');
   });
 
@@ -77,7 +81,7 @@ describe("championDetail", () => {
     });
     expect(html).toContain("내셔의 이빨");
     expect(html).toContain("크라켄 학살자");
-    expect(html).toContain("<h3>아이템 빌드</h3>");
+    expect(html).not.toContain("<h3>아이템 빌드</h3>");
     expect(html).not.toContain("<h3>코어 아이템</h3>");
   });
 

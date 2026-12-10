@@ -25,9 +25,9 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css"
     />
-    <link rel="stylesheet" href="./chrome.css" />
-    <link rel="stylesheet" href="./styles.css" />
-    <link rel="stylesheet" href="./board.css" />
+    <link rel="stylesheet" href="./chrome.css?v=board-bar" />
+    <link rel="stylesheet" href="./styles.css?v=aug-board" />
+    <link rel="stylesheet" href="./board.css?v=keep-all" />
     <link rel="stylesheet" href="./mmr.css" />
     <link rel="stylesheet" href="./overlay-demo.css" />
     <link rel="stylesheet" href="./overlay-demo-motion.css" />
@@ -45,29 +45,29 @@
           <nav class="modes" data-i18n-aria="nav.modes" aria-label="게임 모드">
             <div class="mode-wrap" id="modeMenu">
               <a class="mode is-on" href="#stats" id="modeToggle" aria-haspopup="menu" aria-expanded="false" aria-controls="modeOptions">
-                <span class="mode-lead" data-i18n="mode.lead">무작위 총력전: </span><span data-i18n="mode.mayhem">아수라장</span>
+                <span class="mode-lead" data-i18n="mode.lead">무작위 총력전:</span><span data-i18n="mode.mayhem">아수라장</span>
               </a>
               <div class="mode-pop" id="modeOptions" role="menu">
                 <a class="mode-item is-on" role="menuitem" href="#stats" data-page="stats" aria-checked="true">
-                  <span data-i18n="nav.stats">통계</span>
+                  <span data-i18n="nav.stats">전체 통계</span>
                   <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                     <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </a>
                 <a class="mode-item" role="menuitem" href="#champions" data-page="champions" aria-checked="false">
-                  <span data-i18n="nav.champions">챔피언</span>
+                  <span data-i18n="nav.champions">챔피언 통계</span>
                   <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                     <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </a>
                 <a class="mode-item" role="menuitem" href="#augments" data-page="augments" aria-checked="false">
-                  <span data-i18n="nav.augments">증강</span>
+                  <span data-i18n="nav.augments">증강 통계</span>
                   <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                     <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
                 </a>
                 <a class="mode-item" role="menuitemradio" href="#mmr" data-page="mmr" aria-checked="false">
-                  <span data-i18n="nav.mmr">MMR</span>
+                  <span data-i18n="nav.mmr">MMR 조회</span>
                   <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                     <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
@@ -260,11 +260,14 @@
         <p id="status" class="status" role="status"></p>
       </section>
 
+      <div class="page-stack">
       <section class="panel live" id="tiers" data-i18n-aria="aria.champions" aria-label="챔피언">
-        <div class="section-head" id="statsHead">
-          <h2 id="statsTitle">통계</h2>
+        <h2 id="statsTitle" class="board-title">통계</h2>
+        <div class="board-bar">
           <div class="patch-pick" hidden data-patch-pick></div>
+          <input id="championSearch" type="search" data-i18n-placeholder="search.champion" placeholder="챔피언 검색" autocomplete="off" />
         </div>
+        <div class="view-stack">
         <div id="champView" hidden>
           <div class="board champ-board">
             <div id="champBoard" class="grade-board"></div>
@@ -272,7 +275,6 @@
         </div>
         <div class="board live-board">
           <div class="live-list">
-            <input id="championSearch" type="search" data-i18n-placeholder="search.champion" placeholder="챔피언 검색" autocomplete="off" />
             <div class="list-wrap">
               <div class="list-head">
                 <span class="rank">#</span>
@@ -284,11 +286,12 @@
           </div>
           <div id="detail" class="detail-pane"></div>
         </div>
+        </div>
       </section>
 
       <section class="panel mmr-panel" id="mmr" hidden aria-labelledby="mmrTitle">
         <div class="section-head">
-          <h2 id="mmrTitle">시즌3 아수라장 MMR 조회</h2>
+          <h2 id="mmrTitle" class="board-title">시즌3 아수라장 MMR 조회</h2>
           <label class="mmr-season"><span data-i18n="mmr.season">시즌</span>
             <select id="mmrSeason">
               <option value="3" selected data-i18n="mmr.season.3">시즌3 (26.21부터)</option>
@@ -334,15 +337,16 @@
       </section>
 
       <section class="panel" id="augments" hidden aria-labelledby="augTitle">
-        <div class="section-head">
-          <h2 id="augTitle" data-i18n="head.augmentTier">증강 티어</h2>
+        <h2 id="augTitle" class="board-title" data-i18n="head.augmentTier">증강 티어</h2>
+        <div class="board-bar">
           <div class="patch-pick" hidden data-patch-pick></div>
+          <input id="augmentSearch" type="search" data-i18n-placeholder="search.augment" placeholder="증강 검색" autocomplete="off" />
         </div>
         <div class="board aug-board">
-          <input id="augmentSearch" type="search" data-i18n-placeholder="search.augment" placeholder="증강 검색" autocomplete="off" />
           <div id="augBoard" class="grade-board"></div>
         </div>
       </section>
+      </div>
     </main>
     <footer class="legal">
       <p class="legal-title" data-i18n="footer.riotTitle">Riot Games 비공식 고지</p>
@@ -362,6 +366,6 @@
         <button type="submit" class="mode-soon-ok" data-i18n="soon.close">닫기</button>
       </form>
     </dialog>
-    <script type="module" src="./main.js"></script>
+    <script type="module" src="./main.js?v=jamo-cluster"></script>
   </body>
 </html>

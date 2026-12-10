@@ -1,7 +1,7 @@
 import { augmentNumericId, lookupText } from "./augment-texts.js";
 import { t } from "./copy.js";
-import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttr, wrTone } from "./format.js";
-import { emptyItemCatalog, itemLabel, itemTip, type ItemCatalog } from "./items.js";
+import { appearancesLabel, escapeHtml, inferredSample, pct, tipAttrs, wrTone } from "./format.js";
+import { emptyItemCatalog, itemLabel, type ItemCatalog } from "./items.js";
 import {
   championIconUrl,
   itemIconUrl,
@@ -72,7 +72,8 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog, curren
   const many = rows.length > 1;
   const cards = (group: SiteNamedIcon[]) => group.map((item) => {
     const name = itemLabel(item, items.names);
-    return `<div class="build-item"${tipAttr(itemTip(item, items))}>${img(itemSrc(item, patch, current), name, 40)}</div>`;
+    const description = (item.id != null ? items.texts.get(item.id) : undefined) || item.description || "";
+    return `<div class="build-item"${tipAttrs(name, description, "item")}>${img(itemSrc(item, patch, current), name, 40)}</div>`;
   }).join("");
   const list = rows.map((build) => {
     const title = shownBuildLabel(build.label) || (many
@@ -86,7 +87,7 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog, curren
       : `<p class="build-empty">${t("detail.noCombo")}</p>`;
     return `<article class="build-block"><header class="build-head"><span class="build-label">${escapeHtml(title)}</span>${rates}</header>${body}</article>`;
   }).join("");
-  return `<section class="section"><h3>${t("detail.build")}</h3><div class="build-panel">${list}</div></section>`;
+  return `<section class="section"><div class="build-panel">${list}</div></section>`;
 }
 
 function augmentRow(
@@ -99,7 +100,7 @@ function augmentRow(
   const description = lookupText(augmentNumericId(row), row.description, texts);
   const id = augmentNumericId(row);
   const name = (id != null ? names.get(id) : undefined) || row.name;
-  return `<div class="aug-row"${tipAttr(description)}>
+  return `<div class="aug-row"${tipAttrs(name, description, "augment")}>
     ${img(remoteIcon(row.iconUrl, patch, current), name, 32)}
     <span class="name">${escapeHtml(name)}</span>
     <span class="rates"><span>${t("detail.win")} ${pct(row.winRate)}</span><span>${t("detail.pick")} ${pct(row.pickRate, 2)}</span></span>

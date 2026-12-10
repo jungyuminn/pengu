@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { appearancesLabel, inferredSample, pct, sampleCountLabel, statsHeadline, syncedLabel, tipAttr, wrTone } from "./format";
+import { appearancesLabel, inferredSample, pct, sampleCountLabel, statsHeadline, syncedLabel, tipAttr, tipAttrs, wrTone } from "./format";
 import { applyLocale } from "./locale";
 
 beforeEach(() => applyLocale("ko"));
@@ -48,6 +48,20 @@ describe("tipAttr", () => {
   it("skips empty text", () => {
     expect(tipAttr("")).toBe("");
     expect(tipAttr(null)).toBe("");
+  });
+});
+
+describe("tipAttrs", () => {
+  it("puts the name in the title and the body in the tip", () => {
+    expect(tipAttrs("악의", "주문력이 증가합니다.", "item")).toBe(
+      ' data-tip-kind="item" data-tip-title="악의" data-tip="주문력이 증가합니다."',
+    );
+  });
+
+  it("keeps a name-only hover", () => {
+    expect(tipAttrs("기본으로 돌아가기", "", "augment")).toBe(
+      ' data-tip-kind="augment" data-tip-title="기본으로 돌아가기" data-tip="기본으로 돌아가기"',
+    );
   });
 });
 

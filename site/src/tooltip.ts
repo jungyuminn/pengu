@@ -15,17 +15,18 @@ export function bindHoverTips(): void {
 }
 
 function hostOf(target: EventTarget | null): HTMLElement | null {
-  return target instanceof Element ? target.closest("[data-tip]") : null;
+  return target instanceof Element ? target.closest("[data-tip], [data-tip-title]") : null;
 }
 
 function onOver(event: PointerEvent): void {
   const host = hostOf(event.target);
   if (!host) return;
+  const title = host.getAttribute("data-tip-title");
   const text = host.getAttribute("data-tip");
-  if (!text) return;
+  if (!title && !text) return;
   window.clearTimeout(hideTimer);
   activeHost = host;
-  fillTip(host.getAttribute("data-tip-title"), text);
+  fillTip(title, text, host.getAttribute("data-tip-kind"));
   placeTip(event);
   if (tip.classList.contains("open")) return;
   if (prefersReducedMotion()) {
@@ -48,16 +49,20 @@ function onOut(event: PointerEvent): void {
   hideTip();
 }
 
-function fillTip(title: string | null, text: string): void {
+function fillTip(title: string | null, text: string | null, kind: string | null): void {
   tip.replaceChildren();
+  if (kind) tip.dataset.kind = kind;
+  else delete tip.dataset.kind;
   if (title) {
     const name = document.createElement("strong");
     name.textContent = title;
     tip.append(name);
   }
-  const body = document.createElement("span");
-  body.textContent = text;
-  tip.append(body);
+  if (text && text !== title) {
+    const body = document.createElement("span");
+    body.textContent = text;
+    tip.append(body);
+  }
 }
 
 function hideTip(): void {

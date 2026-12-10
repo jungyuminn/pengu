@@ -21,6 +21,7 @@ import { bindLocale } from "./locale-ui.js";
 import { localizedName, onLocaleChange } from "./locale.js";
 import { bindMmrPage } from "./mmr-page.js";
 import { bindModes } from "./modes.js";
+import { swapToPage } from "./page-swap.js";
 import { championIdFromHash, markNav, pageFromHash, patchFromSearch, type SitePage } from "./pages.js";
 import { indexFromPatch, loadPatchIndex, patchDetailsUrl, patchStatsUrl, type SitePatchIndex } from "./patch-index.js";
 import { bindPatchPick } from "./patch-pick.js";
@@ -49,6 +50,7 @@ let bannerReady = false;
 let counted = false;
 let listQuery: string | null = null;
 let champBoardPainted = false;
+let champBoardQuery: string | null = null;
 let mmrPage: ReturnType<typeof bindMmrPage> | undefined;
 let patchIndex: SitePatchIndex | null = null;
 let currentPatch = "";
@@ -95,7 +97,8 @@ function paintChampBoard(): void {
   const board = document.querySelector("#champBoard");
   if (!(board instanceof HTMLElement) || !snapshot) return;
   if (document.querySelector("#champView")?.hasAttribute("hidden")) return;
-  if (champBoardPainted && board.querySelector(".grade-chip")) {
+  const query = queryOf(search);
+  if (champBoardPainted && champBoardQuery === query && board.querySelector(".grade-chip, .empty")) {
     board.querySelectorAll(".grade-chip").forEach((chip) => {
       if (!(chip instanceof HTMLElement)) return;
       chip.classList.toggle("active", Number(chip.dataset.id) === selected);
@@ -103,7 +106,8 @@ function paintChampBoard(): void {
     return;
   }
   champBoardPainted = true;
-  board.innerHTML = championGradeBoard(champions, selected, snapshot.patch, snapshot.games);
+  champBoardQuery = query;
+  board.innerHTML = championGradeBoard(champions, selected, snapshot.patch, snapshot.games, query);
 }
 
 function paintAugments(): void {
@@ -121,18 +125,15 @@ function showIdleDetail(): void {
 function showPage(page: SitePage): void {
   document.body.dataset.page = page;
   document.querySelector(".stage")?.removeAttribute("hidden");
-  document.querySelector("#tiers")?.toggleAttribute("hidden", page === "augments" || page === "mmr");
-  document.querySelector("#augments")?.toggleAttribute("hidden", page !== "augments");
-  document.querySelector("#mmr")?.toggleAttribute("hidden", page !== "mmr");
-  document.querySelector("#champView")?.toggleAttribute("hidden", page !== "champions");
-  document.querySelector(".live-board")?.toggleAttribute("hidden", page !== "stats");
-  if (page === "stats") showIdleDetail();
-  if (page === "champions") paintChampBoard();
-  if (page === "augments") paintAugments();
-  if (page === "mmr") {
-    mmrPage ??= bindMmrPage();
-    void mmrPage.open();
-  } else mmrPage?.close();
+  swapToPage(page, () => {
+    if (page === "stats") showIdleDetail();
+    if (page === "champions") paintChampBoard();
+    if (page === "augments") paintAugments();
+    if (page === "mmr") {
+      mmrPage ??= bindMmrPage();
+      void mmrPage.open();
+    } else mmrPage?.close();
+  });
   paintBoardTitle(page);
   markNav(page);
 }
@@ -166,6 +167,7 @@ async function selectPatch(patch: string): Promise<void> {
   detailsLoading = null;
   listQuery = null;
   champBoardPainted = false;
+  champBoardQuery = null;
   bannerReady = false;
   itemCatalog = emptyItemCatalog();
   patchPick.paint(patchIndex, selectedPatch);
@@ -310,6 +312,7 @@ function bindBrandMotion(): void {
 function relocalize(): void {
   listQuery = null;
   champBoardPainted = false;
+  champBoardQuery = null;
   bannerReady = false;
   paintBoardTitle(pageFromHash(location.hash));
   patchPick.paint(patchIndex, selectedPatch);

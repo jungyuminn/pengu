@@ -70,6 +70,7 @@
 .hero h2 {
   margin: 0;
   font-size: 22px;
+  word-break: keep-all;
 }
 
 .hero-meta {
@@ -300,6 +301,7 @@
   font-size: 13px;
   line-height: 1.45;
   white-space: pre-wrap;
+  word-break: keep-all;
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
@@ -314,12 +316,21 @@
 .aug-tip strong {
   display: block;
   margin-bottom: 4px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.aug-tip[data-kind="item"] strong {
+  font-weight: 600;
+}
+
+.aug-tip[data-kind="augment"] strong {
   font-weight: 800;
 }
 
 .aug-tip span {
   display: block;
+  font-weight: 400;
 }
 
 .aug-tip.open {
@@ -352,7 +363,8 @@
   overflow: auto;
 }
 
-.champ-board .grade-board {
+.champ-board .grade-board,
+.aug-board .grade-board {
   flex: none;
   height: auto;
   overflow: visible;
@@ -477,6 +489,7 @@
   font-weight: 600;
   text-align: center;
   white-space: normal;
+  word-break: keep-all;
 }
 
 .rarity-col {

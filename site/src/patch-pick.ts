@@ -1,6 +1,5 @@
 import {
   groupPatchesBySeason,
-  patchPickLabel,
   seasonLabel,
   type SitePatchIndex,
   type SitePatchSeason,
@@ -34,6 +33,7 @@ export function bindPatchPick(onSelect: (patch: string) => void): {
       }
       if (toggle instanceof HTMLElement && (event.target === toggle || toggle.contains(event.target as Node))) {
         event.stopPropagation();
+        if (window.matchMedia("(hover: hover)").matches) return;
         setOpen(root, !isOpen(root));
       }
     });
@@ -59,22 +59,29 @@ function paintRoot(root: HTMLElement, index: SitePatchIndex | null, selected: st
   if (!index || index.patches.length === 0) {
     root.hidden = true;
     root.replaceChildren();
+    delete root.dataset.patchList;
     return;
   }
   const chosen = index.patches.find((row) => row.patch === selected) ?? index.patches[0]!;
+  const signature = index.patches.map((row) => row.patch).join(",");
   root.hidden = false;
   if (!root.querySelector(".patch-toggle")) {
     root.innerHTML = `<button type="button" class="patch-toggle" aria-haspopup="menu" aria-expanded="false">
       <span class="patch-value"></span>
     </button>
-    <div class="patch-pop" role="menu"></div>`;
+    <div class="patch-pop">
+      <div class="patch-pop-scroll" role="menu"></div>
+    </div>`;
   }
   const toggle = root.querySelector(".patch-toggle");
   const value = root.querySelector(".patch-value");
-  const pop = root.querySelector(".patch-pop");
+  const menu = root.querySelector(".patch-pop-scroll");
   if (toggle instanceof HTMLElement) toggle.setAttribute("aria-label", t("patch.pick"));
-  if (value) value.textContent = patchPickLabel(chosen.season, chosen.patch);
-  if (pop) pop.innerHTML = groupPatchesBySeason(index.patches).map(groupHtml).join("");
+  if (value) value.textContent = patchLabel(chosen.patch);
+  if (menu && root.dataset.patchList !== signature) {
+    root.dataset.patchList = signature;
+    menu.innerHTML = groupPatchesBySeason(index.patches).map(groupHtml).join("");
+  }
   root.querySelectorAll("[data-patch]").forEach((item) => {
     if (!(item instanceof HTMLElement)) return;
     item.setAttribute("aria-checked", String(item.dataset.patch === chosen.patch));
@@ -100,4 +107,7 @@ function setOpen(root: HTMLElement, open: boolean): void {
   if (!(toggle instanceof HTMLElement) || !(pop instanceof HTMLElement)) return;
   toggle.setAttribute("aria-expanded", String(open));
   pop.classList.toggle("is-open", open);
+  if (open) {
+    root.querySelector("[data-patch][aria-checked='true']")?.scrollIntoView({ block: "nearest" });
+  }
 }

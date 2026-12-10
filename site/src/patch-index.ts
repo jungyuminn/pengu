@@ -1,5 +1,4 @@
 import { t } from "./copy.js";
-import { patchLabel } from "./format.js";
 
 export const STATS_ORIGIN = "https://pengu-stats.pages.dev";
 export const PATCHES_URL = `${STATS_ORIGIN}/patches.json`;
@@ -69,11 +68,6 @@ export function groupPatchesBySeason(patches: readonly SitePatch[]): SitePatchGr
     else groups.push({ season: row.season, patches: [row] });
   }
   return groups;
-}
-
-export function patchPickLabel(season: SitePatchSeason, patch: string): string {
-  const p = patchLabel(patch);
-  return season === 0 ? t("patch.summary.pre", { p }) : t("patch.summary", { n: season, p });
 }
 
 const SEASON_COPY = ["patch.season.0", "patch.season.1", "patch.season.2", "patch.season.3"] as const;

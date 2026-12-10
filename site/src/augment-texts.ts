@@ -1,3 +1,5 @@
+import { cleanAugmentDescription } from "./clean-augment-description.js";
+
 let loading: Promise<Map<number, string>> | null = null;
 
 export function loadAugmentTexts(): Promise<Map<number, string>> {
@@ -24,7 +26,7 @@ export function lookupText(
   fallback: string | null | undefined,
   texts: Map<number, string>,
 ): string {
-  return (id != null ? texts.get(id) : undefined) || fallback || "";
+  return cleanAugmentDescription((id != null ? texts.get(id) : undefined) || fallback || "");
 }
 
 async function fetchAugmentTexts(): Promise<Map<number, string>> {

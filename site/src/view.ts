@@ -60,10 +60,12 @@ export function championGradeBoard(
   selected: number | null,
   patch = "",
   games: number | null = null,
+  query = "",
 ): string {
   const ranks = new Map(champions.map((row, index) => [row.id, index + 1]));
+  const rows = query ? champions.filter((row) => matchesQuery(row, query)) : champions;
   return gradeRows(
-    champions,
+    rows,
     (row) => row.grade,
     (row) => championChip(row, selected, patch, ranks.get(row.id) ?? 0, games),
   );
