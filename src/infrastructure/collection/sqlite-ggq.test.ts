@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { ggqSample } from "./ggq-sample";
 import { accountRef } from "./lcu-sample";
 import { SqliteCollectionStore } from "./sqlite-store";
 
@@ -109,6 +110,21 @@ describe.skipIf(!sqlite)("GGQ queue", () => {
     }
   });
 
+  it("does not enqueue GGQ jobs from LCU peer names", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-no-lcu-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      store.rememberPeers([[accountRef("a"), "a-puuid"]]);
+      expect(store.takeGqJob()).toBeNull();
+      store.seedGqFromPeers();
+      expect(store.takeGqJob()).toEqual({ puuid: "a-puuid", page: 1 });
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it("takes GGQ-seen accounts before cold LCU seeds", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-hot-"));
     const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
@@ -123,96 +139,98 @@ describe.skipIf(!sqlite)("GGQ queue", () => {
     }
   });
 
-  it("does not reopen a finished account when they appear again", () => {
+  it("reopens a finished account at page 1 without touching an in-flight job", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-reopen-"));
     const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
     try {
       store.start("chain", "", accountRef("seed"));
       store.seedGqHot(["done-player"]);
       expect(store.takeGqJob()).toEqual({ puuid: "done-player", page: 1 });
+      store.completeGqJob("done-player", 3);
+      expect(store.takeGqJob()).toEqual({ puuid: "done-player", page: 3 });
       store.completeGqJob("done-player", null);
-      store.seedGqHot(["deep-player"]);
-      expect(store.takeGqJob()).toEqual({ puuid: "deep-player", page: 1 });
-      store.completeGqJob("deep-player", 4);
+      store.seedGqHot(["claimed-player"]);
+      expect(store.takeGqJob()).toEqual({ puuid: "claimed-player", page: 1 });
+      store.seedGqHot(["done-player", "claimed-player"]);
+      expect(store.takeGqJob()).toEqual({ puuid: "done-player", page: 1 });
+      expect(store.takeGqJob()).toBeNull();
+      store.completeGqJob("claimed-player", 2);
+      expect(store.takeGqJob()).toEqual({ puuid: "claimed-player", page: 2 });
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reopens finished teammates from a newly saved match, not a duplicate", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-reopen-ingest-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
       store.seedGqHot(["done-player"]);
-      expect(store.takeGqJob()).toEqual({ puuid: "deep-player", page: 4 });
-      expect(store.takeGqJob()).toBeNull();
-    } finally {
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("rewinds waiting and finished rows to page 1 and leaves in-flight jobs", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-front-"));
-    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
-    try {
-      store.start("chain", "", accountRef("seed"));
-      store.seedGqHot(["aaa-done", "mmm-wait", "zzz-flight"]);
-      expect(store.takeGqJob()).toEqual({ puuid: "aaa-done", page: 1 });
-      store.completeGqJob("aaa-done", null);
-      expect(store.takeGqJob()).toEqual({ puuid: "mmm-wait", page: 1 });
-      expect(store.takeGqJob()).toEqual({ puuid: "zzz-flight", page: 1 });
-      store.completeGqJob("mmm-wait", 6);
-      expect(store.resetGqFront()).toBe(2);
-      expect(store.takeGqJob()).toEqual({ puuid: "aaa-done", page: 1 });
-      expect(store.takeGqJob()).toEqual({ puuid: "mmm-wait", page: 1 });
-      expect(store.takeGqJob()).toBeNull();
-    } finally {
-      store.close();
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("puts current-patch players ahead of a rewind backlog and leaves finished accounts closed", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-patch-hot-"));
-    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
-    try {
-      store.start("chain", "", accountRef("seed"));
-      store.rememberPeers([[accountRef("seed"), "seed"], [accountRef("played"), "played"]]);
-      store.ingestGqPage([gqMatch(100, ["seed", "played", "b", "c", "d", "e", "f", "g", "h", "i"], "16.24.1")]);
-      store.seedGqHot(["aaa-backlog"]);
-      store.resetGqFront();
-      const t = Date.now();
-      while (Date.now() <= t) { /* seq must increase */ }
-      expect(store.takeGqJob()?.puuid).toBe("aaa-backlog");
-      store.releaseGqClaims();
-      store.seedGqHotFromPatch("16.24");
-      const first = store.takeGqJob();
-      expect(first?.page).toBe(1);
-      expect(first?.puuid).not.toBe("aaa-backlog");
-      if (first) store.completeGqJob(first.puuid, null);
+      expect(store.takeGqJob()).toEqual({ puuid: "done-player", page: 1 });
+      store.completeGqJob("done-player", null);
+      store.ingestGqPage([gqMatch(100, ["done-player", "b", "c", "d", "e", "f", "g", "h", "i", "j"], "16.24.1")]);
+      const opened: string[] = [];
       for (;;) {
         const job = store.takeGqJob();
-        if (!job || job.puuid === "aaa-backlog") {
-          if (job) store.releaseGqJob(job.puuid);
-          break;
-        }
+        if (!job) break;
+        opened.push(job.puuid);
         store.completeGqJob(job.puuid, null);
       }
-      store.seedGqHotFromPatch("16.24");
-      expect(store.takeGqJob()?.puuid).toBe("aaa-backlog");
+      expect(opened).toContain("done-player");
+      store.ingestGqPage([gqMatch(100, ["done-player", "b", "c", "d", "e", "f", "g", "h", "i", "j"], "16.24.1")]);
+      const rest: string[] = [];
+      for (;;) {
+        const job = store.takeGqJob();
+        if (!job) break;
+        rest.push(job.puuid);
+        store.completeGqJob(job.puuid, null);
+      }
+      expect(rest).not.toContain("done-player");
     } finally {
       store.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });
 
-  it("parks an empty job behind a newly seen account", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-park-"));
+  it("does not restock current-patch players when a hot job is waiting", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-patch-hot-skip-"));
     const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
     try {
       store.start("chain", "", accountRef("seed"));
-      store.seedGqHot(["wait"]);
-      expect(store.takeGqJob()).toEqual({ puuid: "wait", page: 1 });
-      expect(store.gqParkEmpty()).toBe(false);
-      store.resetGqFront();
-      expect(store.gqParkEmpty()).toBe(true);
-      store.parkGqJob("wait");
+      store.ingestGqPage([gqMatch(100, ["seed", "played", "b", "c", "d", "e", "f", "g", "h", "i"], "16.24.1")]);
+      store.seedGqHot(["aaa-wait"]);
       const t = Date.now();
       while (Date.now() <= t) { /* seq must increase */ }
-      store.seedGqHot(["fresh"]);
-      expect(store.takeGqJob()).toEqual({ puuid: "fresh", page: 1 });
+      store.seedGqHotFromPatch("16.24");
+      expect(store.takeGqJob()?.puuid).toBe("aaa-wait");
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("seeds only the latest current-patch game when the hot queue is empty", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-patch-one-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      const older = ggqSample(gqMatch(50, ["old", "b", "c", "d", "e", "f", "g", "h", "i", "j"], "16.24.1"));
+      const newest = ggqSample(gqMatch(100, ["fresh", "b", "c", "d", "e", "f", "g", "h", "i", "j"], "16.24.1"));
+      store.addMatch(older.sample, "16.24");
+      store.addMatch(newest.sample, "16.24");
+      store.rememberPeers([...older.peers, ...newest.peers]);
+      store.seedGq(["old", "fresh"]);
+      store.seedGqHotFromPatch("16.24");
+      const hot: string[] = [];
+      for (let i = 0; i < 10; i += 1) {
+        const job = store.takeGqJob();
+        if (job) hot.push(job.puuid);
+      }
+      expect(hot).toContain("fresh");
+      expect(hot).not.toContain("old");
+      expect(store.takeGqJob()?.puuid).toBe("old");
     } finally {
       store.close();
       rmSync(dir, { recursive: true, force: true });

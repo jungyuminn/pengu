@@ -15,6 +15,11 @@ export function ensureGqQueue(db: DatabaseSync): void {
     db.exec("ALTER TABLE ggq_queue ADD COLUMN seq INTEGER NOT NULL DEFAULT 0");
   }
   db.exec("CREATE INDEX IF NOT EXISTS ggq_take_seq ON ggq_queue(page DESC, seq DESC, puuid) WHERE done=0 AND hot=1");
+  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_alpha ON ggq_queue(page, puuid) WHERE done=0 AND hot=1");
+}
+
+export function gqTakeAlpha(): boolean {
+  return process.env.PENGU_GGQ_TAKE?.trim() === "alpha";
 }
 
 export function seedGqQueue(db: DatabaseSync, puuids: readonly string[]): void {
@@ -29,7 +34,13 @@ export function seedGqHot(db: DatabaseSync, puuids: readonly string[]): void {
   ensureGqQueue(db);
   const seq = Date.now();
   const insert = db.prepare("INSERT OR IGNORE INTO ggq_queue(puuid,page,done,hot,seq) VALUES(?,1,0,1,?)");
-  const bump = db.prepare("UPDATE ggq_queue SET hot=1, seq=? WHERE puuid=? AND done=0");
+  const bump = db.prepare(`
+    UPDATE ggq_queue
+    SET page=CASE WHEN done=1 THEN 1 ELSE page END,
+        done=CASE WHEN done=1 THEN 0 ELSE done END,
+        hot=1, seq=?
+    WHERE puuid=? AND done IN (0, 1)
+  `);
   const seen = new Set<string>();
   for (const puuid of puuids) {
     if (!puuid || seen.has(puuid)) continue;
@@ -39,52 +50,25 @@ export function seedGqHot(db: DatabaseSync, puuids: readonly string[]): void {
   }
 }
 
-/** Patch-day rewind: keep the roster, look at newest pages again. In-flight stays claimed. */
-export function resetGqFront(db: DatabaseSync): number {
+/** Rows parked as empty/old — never treat as GGQ-hot. */
+export function coolGqParked(db: DatabaseSync): number {
   ensureGqQueue(db);
-  const seq = Date.now();
-  db.prepare("INSERT INTO ggq_meta(key,value) VALUES('park_empty','1') ON CONFLICT(key) DO UPDATE SET value='1'").run();
-  db.prepare("UPDATE ggq_queue SET page=1, hot=1, seq=? WHERE done=2").run(seq);
-  return Number(db.prepare("UPDATE ggq_queue SET page=1, done=0, hot=1, seq=? WHERE done!=2").run(seq).changes);
+  return Number(db.prepare("UPDATE ggq_queue SET hot=0 WHERE done=0 AND seq=0 AND hot=1").run().changes);
 }
 
-export function gqParkEmpty(db: DatabaseSync): boolean {
-  ensureGqQueue(db);
-  const row = db.prepare("SELECT value FROM ggq_meta WHERE key='park_empty'").get() as { value?: string } | undefined;
-  return row?.value === "1";
-}
-
-/** No current-patch games yet: stay on page 1 behind people who just played. */
-export function parkGqJob(db: DatabaseSync, puuid: string): void {
-  db.prepare("UPDATE ggq_queue SET page=1, done=0, hot=1, seq=0 WHERE puuid=?").run(puuid);
-}
-
-/** Newest current-patch games only — enough to outrank a rewind backlog without scanning an old patch. */
-const GGQ_PATCH_HOT_GAMES = 3000;
-
-/** Put people who already played this patch on page 1, ahead of rewind seq. Does not reopen done=1. */
+/** Newest current-patch game only — used when the hot queue is empty. */
 export function seedGqHotFromPatch(db: DatabaseSync, patch: string): void {
   if (!patch) return;
   ensureGqQueue(db);
+  if (db.prepare("SELECT 1 FROM ggq_queue WHERE done=0 AND hot=1 LIMIT 1").get()) return;
+  const max = db.prepare("SELECT MAX(game_id) AS id FROM matches WHERE patch=?").get(patch) as { id?: number } | undefined;
+  if (!max?.id) return;
   const rows = db.prepare(`
-    SELECT p.puuid AS puuid
-    FROM (
-      SELECT platform, game_id FROM matches WHERE patch=? ORDER BY game_id DESC LIMIT ?
-    ) m
-    JOIN players pl ON pl.platform = m.platform AND pl.game_id = m.game_id
+    SELECT p.puuid AS puuid FROM players pl
     JOIN chain_peers p ON p.ref = pl.account_ref
-    WHERE p.puuid != ''
-  `).all(patch, GGQ_PATCH_HOT_GAMES) as Array<{ puuid: string }>;
-  const seq = Date.now();
-  const insert = db.prepare("INSERT OR IGNORE INTO ggq_queue(puuid,page,done,hot,seq) VALUES(?,1,0,1,?)");
-  const bump = db.prepare("UPDATE ggq_queue SET hot=1, seq=?, page=1 WHERE puuid=? AND done=0");
-  const seen = new Set<string>();
-  for (const { puuid } of rows) {
-    if (!puuid || seen.has(puuid)) continue;
-    seen.add(puuid);
-    insert.run(puuid, seq);
-    bump.run(seq, puuid);
-  }
+    WHERE pl.game_id=? AND p.puuid != ''
+  `).all(max.id) as Array<{ puuid: string }>;
+  seedGqHot(db, rows.map(row => row.puuid));
 }
 
 export function listPeerPuuids(db: DatabaseSync): string[] {
@@ -98,10 +82,15 @@ function claimGqJob(db: DatabaseSync, puuid: string): void {
 
 export function takeGqJob(db: DatabaseSync): { puuid: string; page: number } | null {
   ensureGqQueue(db);
-  const hot = db.prepare(
-    `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_seq
-     WHERE done=0 AND hot=1 ORDER BY page DESC, seq DESC, puuid LIMIT 1`,
-  ).get() as { puuid: string; page: number } | undefined;
+  const hot = gqTakeAlpha()
+    ? db.prepare(
+      `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_alpha
+       WHERE done=0 AND hot=1 ORDER BY page, puuid LIMIT 1`,
+    ).get() as { puuid: string; page: number } | undefined
+    : db.prepare(
+      `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_seq
+       WHERE done=0 AND hot=1 ORDER BY page DESC, seq DESC, puuid LIMIT 1`,
+    ).get() as { puuid: string; page: number } | undefined;
   const row = hot ?? db.prepare(
     "SELECT puuid, page FROM ggq_queue WHERE done=0 ORDER BY page DESC, puuid LIMIT 1",
   ).get() as { puuid: string; page: number } | undefined;

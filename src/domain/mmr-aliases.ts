@@ -12,3 +12,8 @@ export function observedRiotId(raw: unknown): RiotId | undefined {
       || !/^[\p{L}\p{N}][\p{L}\p{M}\p{N}]{0,4}$/u.test(tag)) return undefined;
   return { gameName: name, tagLine: tag };
 }
+
+export function mmrAliasSearchKey(gameName: unknown, tagLine: unknown): string | undefined {
+  if (typeof gameName !== "string" || typeof tagLine !== "string") return undefined;
+  return `${gameName}#${tagLine}`.normalize("NFKC").toLowerCase().replace(/\s+/gu, "") || undefined;
+}

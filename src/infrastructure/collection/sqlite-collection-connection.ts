@@ -1,5 +1,6 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DEFAULT_SCOPE_INTERVAL_MS, FALLBACK_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
+import { MMR_ACCOUNT_LINK_SCHEMA } from "./mmr-account-links";
 import { MMR_ALIAS_SCHEMA } from "./mmr-aliases";
 import {
   backfillItemRates, backfillMatchClusters, backfillRates, backfillSpellRates,
@@ -26,6 +27,7 @@ const schema = `
     FOREIGN KEY(platform,game_id) REFERENCES matches) WITHOUT ROWID;
   CREATE INDEX player_accounts ON players(account_ref) WHERE account_ref IS NOT NULL;
   ${MMR_ALIAS_SCHEMA}
+  ${MMR_ACCOUNT_LINK_SCHEMA}
   CREATE TABLE augments(platform TEXT NOT NULL, game_id INTEGER NOT NULL, participant INTEGER NOT NULL,
     slot INTEGER NOT NULL, augment INTEGER NOT NULL, PRIMARY KEY(platform,game_id,participant,slot),
     FOREIGN KEY(platform,game_id,participant) REFERENCES players) WITHOUT ROWID;

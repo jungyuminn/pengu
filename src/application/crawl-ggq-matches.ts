@@ -1,7 +1,7 @@
 import type { MatchSample } from "../domain/collection-match";
-import { gqFinishJob } from "./gq-finish-job";
 import { recordCount, timed, timedAsync } from "../infrastructure/collection/collect-timings";
 import { fetchGqMayhemPage, gqNextPage, gqRetryable, GqHttpError } from "../infrastructure/collection/ggq-client";
+import { gqTakeAlpha } from "../infrastructure/collection/sqlite-ggq";
 import type { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 
 export const GGQ_CONCURRENCY = 8;
@@ -24,7 +24,8 @@ export async function crawlGqMatches(
   const maxWorkers = Math.max(1, Math.min(options.concurrency ?? GGQ_CONCURRENCY, GGQ_MAX_CONCURRENCY));
   const floor = Math.min(GGQ_MIN_CONCURRENCY, maxWorkers);
   const patch = store.latestPatch();
-  if (patch) store.seedGqHotFromPatch(patch);
+  if (patch && !gqTakeAlpha()) store.seedGqHotFromPatch(patch);
+  store.coolGqParked();
 
   let cap = maxWorkers;
   let inflight = 0;
@@ -91,13 +92,9 @@ export async function crawlGqMatches(
     }
     const rows = item.rows ?? [];
     recordCount("job-ggq-history");
-    const { added, live } = timed("ggq-ingest", () => store.ingestGqPage(rows));
+    const { added } = timed("ggq-ingest", () => store.ingestGqPage(rows));
     for (const sample of added) options.onSaved?.(sample);
-    const finish = gqFinishJob(added.length, live, store.gqParkEmpty());
-    if (finish === "park") {
-      recordCount("ggq-park-empty");
-      store.parkGqJob(item.job.puuid);
-    } else if (finish === "done") {
+    if (added.length === 0) {
       recordCount("ggq-skip-empty");
       store.completeGqJob(item.job.puuid, null);
     } else {

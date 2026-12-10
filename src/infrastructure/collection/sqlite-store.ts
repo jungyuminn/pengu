@@ -4,6 +4,7 @@ import type { CollectionStore, WorkItem, WorkResult } from "../../application/co
 import type { CollectionRates } from "../../domain/collection-rates";
 import { COLLECTION_PLATFORM, comparePatches, InvalidSample, samplePatch, type MatchSample } from "../../domain/collection-match";
 import { accountRef } from "./lcu-sample";
+import { saveAccountLinks } from "./mmr-account-links";
 import { saveMmrAliases } from "./mmr-aliases";
 import { queueListedGames } from "./sqlite-history-page";
 import { DEFAULT_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
@@ -14,8 +15,9 @@ import { prepareChampionBags, readChampionBuildRates } from "./sqlite-item-bags"
 import { readBuildOutcomes, syncBuildOutcomes } from "./sqlite-build-outcomes";
 import { ggqSample } from "./ggq-sample";
 import {
-  completeGqJob, ensureGqQueue, gqParkEmpty, hasGqPending, listPeerPuuids, parkGqJob, releaseGqClaims,
-  releaseGqJob, resetGqFront, seedGqHot, seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqJob,
+  completeGqJob, coolGqParked, ensureGqQueue, gqTakeAlpha, hasGqPending,
+  listPeerPuuids, releaseGqClaims, releaseGqJob, seedGqHot,
+  seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqJob,
 } from "./sqlite-ggq";
 
 export interface CollectionRun {
@@ -39,7 +41,6 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     const added: MatchSample[] = [];
     let live = 0;
     const floor = this.latestPatch();
-    const pinned = Boolean(process.env.PENGU_GGQ_FLOOR?.trim());
     this.transaction(() => {
       ensureGqQueue(this.db);
       const peer = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
@@ -53,6 +54,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
             continue;
           }
           live += 1;
+          recordCount("ggq-live");
           if (this.save(mapped.sample, patch)) {
             added.push(mapped.sample);
             recordCount("ggq-added");
@@ -69,12 +71,8 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
           else throw error;
         }
       }
-      seedGqHot(this.db, hot);
+      if (!gqTakeAlpha()) seedGqHot(this.db, hot);
     });
-    if (!pinned && floor && added.some(game => comparePatches(samplePatch(game, game.gameId), floor) > 0)) {
-      recordCount("ggq-new-patch");
-      this.resetGqFront();
-    }
     return { added, live };
   }
 
@@ -82,14 +80,9 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     if (!entries.length) return;
     timed("sqlite-peers", () => this.transaction(() => {
       const insert = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
-      const puuids: string[] = [];
       for (const [ref, puuid] of entries) {
-        if (ref && puuid) {
-          insert.run(ref, puuid);
-          puuids.push(puuid);
-        }
+        if (ref && puuid) insert.run(ref, puuid);
       }
-      seedGqQueue(this.db, puuids);
     }));
   }
 
@@ -116,16 +109,8 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     this.transaction(() => fillGqHotFromPatch(this.db, patch));
   }
 
-  resetGqFront(): number {
-    return this.transaction(() => resetGqFront(this.db));
-  }
-
-  gqParkEmpty(): boolean {
-    return this.transaction(() => gqParkEmpty(this.db));
-  }
-
-  parkGqJob(puuid: string): void {
-    this.transaction(() => parkGqJob(this.db, puuid));
+  coolGqParked(): number {
+    return this.transaction(() => coolGqParked(this.db));
   }
 
   takeGqJob(): { puuid: string; page: number } | null {
@@ -238,6 +223,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     const inserted = this.db.prepare("INSERT INTO matches VALUES(?,?,?,?) ON CONFLICT DO NOTHING")
       .run(platform, gameId, game.version, patch);
     if (!inserted.changes) {
+      saveAccountLinks(this.db, game);
       saveMmrAliases(this.db, game);
       return false;
     }

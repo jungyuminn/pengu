@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { remapMmrAccount } from "../../domain/mmr-account-links";
+import { mmrAliasSearchKey } from "../../domain/mmr-aliases";
 import type { MmrRating } from "../../domain/mayhem-mmr";
 import type { MayhemSeason } from "../../domain/mayhem-seasons";
 import { challengerRows, ladderCuts, rankLadder } from "./mmr-challenger";
@@ -10,7 +12,8 @@ export function currentMmrNames(db: DatabaseSync) {
   const newest = new Map<string, { game: number; ref: string | null }>();
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='mmr_aliases'").get()) return newest;
   for (const row of db.prepare("SELECT account_ref, game_name, tag_line, game_id FROM mmr_aliases").iterate()) {
-    const key = `${row.game_name}#${row.tag_line}`.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+    const key = mmrAliasSearchKey(row.game_name, row.tag_line);
+    if (!key) continue;
     const previous = newest.get(key), game = Number(row.game_id);
     if (!previous || game > previous.game) newest.set(key, { game, ref: String(row.account_ref) });
     else if (game === previous.game && previous.ref !== row.account_ref) previous.ref = null;
@@ -19,7 +22,8 @@ export function currentMmrNames(db: DatabaseSync) {
 }
 
 export function writeSeason(dir: string, generation: string, season: MayhemSeason, updatedAt: string,
-  ratings: Map<string, MmrRating>, names: ReturnType<typeof currentMmrNames>, privateDb: DatabaseSync) {
+  ratings: Map<string, MmrRating>, names: ReturnType<typeof currentMmrNames>, privateDb: DatabaseSync,
+  canonical: ReadonlyMap<string, string> = new Map()) {
   mkdirSync(dir, { recursive: true });
   let appearances = 0, players = 0;
   const insert = privateDb.prepare("INSERT INTO ratings(account_ref,season,score,games,wins) VALUES (?,?,?,?,?)");
@@ -29,12 +33,18 @@ export function writeSeason(dir: string, generation: string, season: MayhemSeaso
     insert.run(ref, season, r.score, r.games, r.wins);
     appearances += r.games;
   }
+  for (const [from, to] of canonical) {
+    const r = ratings.get(to);
+    if (!r || ratings.has(from)) continue;
+    insert.run(from, season, r.score, r.games, r.wins);
+  }
   const labels = new Map<string, string>();
   const shards: Record<string, number[]>[] = Array.from({ length: 256 }, () => ({}));
   for (const [id, { ref }] of names) {
-    const r = ref && ratings.get(ref);
-    if (!r) continue;
-    if (!labels.has(ref)) labels.set(ref, id);
+    const account = ref && remapMmrAccount(ref, canonical);
+    const r = account && ratings.get(account);
+    if (!r || !account) continue;
+    if (!labels.has(account)) labels.set(account, id);
     const digest = createHash("sha256").update(id).digest("hex");
     shards[parseInt(digest.slice(0, 2), 16)][digest] = [r.score, r.games, r.wins];
     players++;
