@@ -502,6 +502,8 @@ function pct(value, digits = 1) {
 
 const CHOSEONG = ["ㄱ", "ㄲ", "ㄴ", "ㄷ", "ㄸ", "ㄹ", "ㅁ", "ㅂ", "ㅃ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅉ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
 const LEADING_JAMO = "ᄀᄁᄂᄃᄄᄅᄆᄇᄈᄉᄊᄋᄌᄍᄎᄏᄐᄑᄒ";
+const TRAILING_JAMO = "ᆨᆩᆪᆫᆬᆭᆮᆯᆰᆱᆲᆳᆴᆵᆶᆷᆸᆹᆺᆻᆼᆽᆾᆿᇀᇁᇂ";
+const TRAILING_COMPAT = ["ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ", "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ"];
 
 function choseong(value) {
   let result = "";
@@ -526,13 +528,41 @@ function toCompatJamo(value) {
   let result = "";
   for (const char of value) {
     const lead = LEADING_JAMO.indexOf(char);
-    result += lead >= 0 ? CHOSEONG[lead] : char;
+    if (lead >= 0) {
+      result += CHOSEONG[lead] ?? char;
+      continue;
+    }
+    const trail = TRAILING_JAMO.indexOf(char);
+    result += trail >= 0 ? (TRAILING_COMPAT[trail] ?? char) : char;
   }
   return result;
 }
 
+const JAMO_CLUSTERS = {
+  ㄲ: "ㄱㄱ",
+  ㄳ: "ㄱㅅ",
+  ㄵ: "ㄴㅈ",
+  ㄶ: "ㄴㅎ",
+  ㄸ: "ㄷㄷ",
+  ㄺ: "ㄹㄱ",
+  ㄻ: "ㄹㅁ",
+  ㄼ: "ㄹㅂ",
+  ㄽ: "ㄹㅅ",
+  ㄾ: "ㄹㅌ",
+  ㄿ: "ㄹㅍ",
+  ㅀ: "ㄹㅎ",
+  ㅃ: "ㅂㅂ",
+  ㅄ: "ㅂㅅ",
+  ㅆ: "ㅅㅅ",
+  ㅉ: "ㅈㅈ",
+};
+
+function expandJamoClusters(value) {
+  return [...value].map((char) => JAMO_CLUSTERS[char] ?? char).join("");
+}
+
 function normalize(value) {
-  return toCompatJamo(String(value ?? "").normalize("NFKC").toLowerCase()).replace(
+  return expandJamoClusters(toCompatJamo(String(value ?? "").normalize("NFKC").toLowerCase())).replace(
     /[\s"'`~!@#$%^&*()[\]{};:,.<>/?\\|_+=-]+/g,
     "",
   );
