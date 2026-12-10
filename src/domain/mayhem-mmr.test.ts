@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replayMayhemMmr, type MmrPlayer } from "./mayhem-mmr";
+import { applyMayhemMmr, freezeMmrRatings, replayMayhemMmr, type MmrPlayer } from "./mayhem-mmr";
 
 function game(blueWon = true): MmrPlayer[] {
   return Array.from({ length: 10 }, (_, i) => ({
@@ -27,6 +27,15 @@ describe("Mayhem team MMR", () => {
     const upset = replayMayhemMmr([...streak, loss]);
     expect(upset.get("p0")).toEqual({ score: 1584, games: 501, wins: 500 });
     expect(upset.get("p7")).toEqual({ score: 1416, games: 501, wins: 1 });
+  });
+
+  it("applying later games onto saved posteriors matches a full replay", () => {
+    const win = game(), loss = game(false);
+    const full = replayMayhemMmr([win, win, loss]);
+    const skills = new Map();
+    applyMayhemMmr(skills, [win, win]);
+    applyMayhemMmr(skills, [loss]);
+    expect(freezeMmrRatings(skills)).toEqual(full);
   });
 
   it("updates teammates according to their individual uncertainty, not just the team's result", () => {

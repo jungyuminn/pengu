@@ -13,7 +13,11 @@ export interface MmrPlayer {
 }
 
 export interface MmrRating { score: number; games: number; wins: number }
-interface Skill { mu: number; variance: number; games: number; wins: number }
+export interface MmrSkill { mu: number; variance: number; games: number; wins: number }
+
+export function ratingFromSkill(skill: MmrSkill): MmrRating {
+  return { score: Math.round(1500 + 40 * (skill.mu - MU)), games: skill.games, wins: skill.wins };
+}
 
 // Validate the whole match before looking up or creating ANY rating. Put winners first.
 function orderPlayers(players: readonly MmrPlayer[], refs: string[]): boolean {
@@ -58,7 +62,7 @@ function winMoments(t: number): [number, number] {
   return [v, v * (v + t)];
 }
 
-function rateGame(map: Map<string, Skill>, refs: readonly string[], team: Skill[]): void {
+function rateGame(map: Map<string, MmrSkill>, refs: readonly string[], team: MmrSkill[]): void {
   let difference = 0, c2 = PLAYERS * BETA_SQUARED;
   for (let i = 0; i < PLAYERS; i++) {
     let skill = map.get(refs[i]);
@@ -83,19 +87,28 @@ function rateGame(map: Map<string, Skill>, refs: readonly string[], team: Skill[
   }
 }
 
+/** Applies complete matches oldest first onto saved posteriors. Returns how many games counted. */
+export function applyMayhemMmr(skills: Map<string, MmrSkill>, matches: Iterable<readonly MmrPlayer[]>): number {
+  const refs: string[] = [], team: MmrSkill[] = [];
+  let applied = 0;
+  for (const players of matches) {
+    if (!orderPlayers(players, refs)) continue;
+    rateGame(skills, refs, team);
+    applied++;
+  }
+  return applied;
+}
+
+/** Turns posteriors into public scores in place to avoid a second multi-million-key map. */
+export function freezeMmrRatings(skills: Map<string, MmrSkill>): Map<string, MmrRating> {
+  const result: Map<string, MmrSkill | MmrRating> = skills;
+  for (const [ref, skill] of skills) result.set(ref, ratingFromSkill(skill));
+  return result as Map<string, MmrRating>;
+}
+
 /** Replays complete matches oldest first, keeping one posterior per identified account. */
 export function replayMayhemMmr(matches: Iterable<readonly MmrPlayer[]>): Map<string, MmrRating> {
-  const skills = new Map<string, Skill>();
-  const refs: string[] = [], team: Skill[] = [];
-  for (const players of matches) {
-    if (orderPlayers(players, refs)) rateGame(skills, refs, team);
-  }
-
-  // Replace existing values (which does not change Map iteration order) instead of
-  // allocating a second multi-million-key map while the posteriors are still live.
-  const result: Map<string, Skill | MmrRating> = skills;
-  for (const [ref, { mu, games, wins }] of skills) {
-    result.set(ref, { score: Math.round(1500 + 40 * (mu - MU)), games, wins });
-  }
-  return result as Map<string, MmrRating>;
+  const skills = new Map<string, MmrSkill>();
+  applyMayhemMmr(skills, matches);
+  return freezeMmrRatings(skills);
 }
