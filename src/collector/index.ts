@@ -7,6 +7,7 @@ import { COLLECT_CONCURRENCY, collectMatches } from "../application/collect-matc
 import { mergeCollectedMatches } from "../application/merge-collected-matches";
 import { queueHistorySeeds } from "../application/queue-history-seeds";
 import { PublishLocalStats } from "../application/publish-local-stats";
+import { armHubRelay } from "../application/arm-hub-relay";
 import { repeatAfter } from "../application/repeat-after";
 import { STATS_PUBLISH_INTERVAL_MS } from "../domain/stats-publish-interval";
 import { FileChampionDetailCache } from "../infrastructure/cache/champion-detail-cache";
@@ -37,7 +38,6 @@ const usage = `Pengu 통계 수집기
   current                     현재 로그인 계정의 최근 전적 수집
   chain [범위.json]           로그인 계정에서 시작해 참가자의 LCU 전적 연쇄 탐색
   ggq                         같은 DB에서 GGQ 아수라장 목록 연쇄 (별도 터미널)
-  ggq-front                   패치 후 대기열 명단은 두고 1페이지부터 다시 봄
   seed <닉#태그...>           대기열을 유지한 채 그 계정 전적 0페이지를 맨 앞에 넣음
   scope <범위.json> add <닉#태그...>
                               닉네임#태그로 LCU PUUID를 확인해 허용 계정 등록
@@ -83,7 +83,7 @@ async function main() {
     if (result.results?.some(row => row.status === "missing")) process.exitCode = 1;
     return;
   }
-  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, ggq: 0, "ggq-front": 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
+  const counts: Record<string, number> = { current: 0, chain: 1, archive: 2, resume: 0, ggq: 0, status: 0, stats: 1, publish: 1, abandon: 0, merge: 1, hub: 0, "alert-test": 0, seed: 1 };
   const validArgs = Object.hasOwn(counts, command) && (
     command === "stats" || command === "publish" ? args.length <= 1
       : command === "chain" ? args.length <= 1
@@ -107,8 +107,8 @@ async function main() {
     return;
   }
   const store = new SqliteCollectionStore(file, {
-    migrate: command !== "publish" && command !== "seed" && command !== "ggq-front",
-    releaseClaims: command !== "seed" && command !== "ggq" && command !== "ggq-front" && command !== "publish" && command !== "stats",
+    migrate: command !== "publish" && command !== "seed",
+    releaseClaims: command !== "seed" && command !== "ggq" && command !== "publish" && command !== "stats",
     readOnly: command === "publish" && Boolean(values["read-only"]),
   });
   let storeOpen = true;
@@ -131,10 +131,6 @@ async function main() {
         if (interrupt.signal.aborted) return;
         throw error;
       }
-      return;
-    }
-    if (command === "ggq-front") {
-      print({ reset: store.resetGqFront() });
       return;
     }
     if (command === "status") { print(store.progress()); return; }
@@ -219,9 +215,11 @@ async function main() {
     const run = resume ? previous!.id : store.start(kind === "archive" || kind === "chain" ? kind : "current", location, seed);
     store.setState(run, "running");
     try {
-      const jobs = hub?.url && !hub.listen
-        ? new RelayCollectionStore(store, new HubMatchRelay(hub.url, hub.token, path.join(path.dirname(file), "hub-outbox.jsonl")))
-        : store;
+      const relay = hub?.url && !hub.listen
+        ? new HubMatchRelay(hub.url, hub.token, path.join(path.dirname(file), "hub-outbox.jsonl"))
+        : null;
+      if (relay) armHubRelay(relay, interrupt.signal);
+      const jobs = relay ? new RelayCollectionStore(store, relay) : store;
       const upload = new UploadPublishedStats(
         path.resolve(__dirname, "..", ".."),
         path.join(__dirname, "index.js"),

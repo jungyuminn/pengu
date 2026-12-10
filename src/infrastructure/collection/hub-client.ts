@@ -17,6 +17,10 @@ export class HubMatchRelay {
     void this.drain();
   }
 
+  flush(): Promise<void> {
+    return this.drain();
+  }
+
   private async drain(): Promise<void> {
     if (this.draining) return;
     this.draining = true;
