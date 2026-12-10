@@ -67,9 +67,41 @@ describe.skipIf(!sqlite)("published MMR: database to site lookup", () => {
           .toEqual([{ season: 2, games: 1, wins: 1 }, { season: 3, games: 1, wins: 0 }]);
       } finally { lookup.close(); }
       db.exec("DELETE FROM players");
-      expect(() => publishMmrIndex(db, dir, undefined, privateDir)).toThrow();
+      expect(() => publishMmrIndex(db, dir, undefined, privateDir, { rebuildAfterMs: 0 })).toThrow();
       expect(JSON.parse(readFileSync(join(dir,"staged.json"),"utf8")).generation).toBe(index.generation);
       expect(JSON.parse(readFileSync(live, "utf8")).generation).toBe("prior");
+    } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  it("copies the previous release and patches only accounts in new games", () => {
+    const dir = mkdtempSync(join(tmpdir(), "pengu-mmr-patch-"));
+    const db = new sqlite!.DatabaseSync(":memory:");
+    const id = 8488755064;
+    try {
+      db.exec(`CREATE TABLE matches(platform,game_id,patch,PRIMARY KEY(platform, game_id));
+        CREATE TABLE players(platform,game_id,participant,team,champion,win,account_ref);
+        CREATE TABLE mmr_aliases(account_ref,game_name,tag_line,game_id)`);
+      const addGame = (gameId: number, blueWon: boolean) => {
+        db.prepare("INSERT INTO matches VALUES(?,?,?)").run("KR", gameId, "16.21");
+        for (let i = 0; i < 10; i++) db.prepare("INSERT INTO players VALUES(?,?,?,?,?,?,?)")
+          .run("KR", gameId, i + 1, i < 5 ? 100 : 200, i + 1, Number((i < 5) === blueWon), `ref${i}`);
+      };
+      addGame(id, true);
+      db.prepare("INSERT INTO mmr_aliases VALUES(?,?,?,?)").run("ref0", "펭구", "KR1", id);
+      const privateDir = join(dir, "test-private");
+      const first = publishMmrIndex(db, dir, undefined, privateDir);
+      expect(first).toMatchObject({ season: 3, ratedPlayers: 10, games: 1, players: 1 });
+      addGame(id + 1, true);
+      const second = publishMmrIndex(db, dir, undefined, privateDir, { now: Date.now() + 1_000 });
+      expect(second.generation).not.toBe(first.generation);
+      expect(second).toMatchObject({ season: 3, ratedPlayers: 10, games: 2, players: 1 });
+      const release = join(dir, "releases", second.generation);
+      expect(JSON.parse(readFileSync(join(release, "s3", "index.json"), "utf8")).games).toBe(2);
+      const lookup = new sqlite!.DatabaseSync(join(privateDir, `${second.generation}.sqlite`), { readOnly: true });
+      try {
+        expect(lookup.prepare("SELECT games, wins FROM ratings WHERE account_ref=? AND season=3").get("ref0"))
+          .toEqual({ games: 2, wins: 2 });
+      } finally { lookup.close(); }
     } finally { db.close(); rmSync(dir, { recursive: true, force: true }); }
   });
 });
