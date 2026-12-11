@@ -3,8 +3,9 @@ import { tmpdir } from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { crawlGqMatches } from "./crawl-ggq-matches";
-import { GqHttpError } from "../infrastructure/collection/ggq-client";
-import { accountRef } from "../infrastructure/collection/lcu-sample";
+import { ingestMatchSample } from "./ingest-match-sample";
+import { GqHttpError, GGQ_PAGE_SIZE } from "../infrastructure/collection/ggq-client";
+import { accountRef, lcuSample } from "../infrastructure/collection/lcu-sample";
 import { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 
 const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
@@ -91,6 +92,50 @@ describe.skipIf(!sqlite)("GGQ crawl", () => {
       }
       expect(opened).toContain("seed");
       expect(opened).not.toContain("outsider");
+    } finally {
+      store.close();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps paging a linked account through older patches", async () => {
+    const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-link-pages-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      const older = lcuSample({
+        platformId: "KR", queueId: 2400, gameMode: "KIWI", gameId: 10, gameVersion: "16.22.1",
+        participants: Array.from({ length: 10 }, (_, i) => ({
+          participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: i + 1,
+          stats: { win: i < 5, playerAugment1: 0 },
+        })),
+        participantIdentities: Array.from({ length: 10 }, (_, i) => ({
+          participantId: i + 1,
+          player: { puuid: `lcu-${i}`, gameName: `N${i}`, tagLine: "KR1" },
+        })),
+      }).sample;
+      expect(ingestMatchSample(store, older)).toBe("added");
+      expect(ingestMatchSample(store, {
+        ...older,
+        players: older.players.map((player, i) => ({ ...player, account: accountRef(`ggq-${i}`) })),
+      })).toBe("duplicate");
+      store.ingestGqPage([gqMatch(50, ["seed", "a", "b", "c", "d", "e", "f", "g", "h", "i"])]);
+      drainGq(store);
+      store.seedGq(["ggq-0"]);
+      expect(store.seedLinkedGqHistory()).toBe(1);
+      let pages = 0;
+      await crawlGqMatches(store, () => pages >= 3 && !store.hasGqPending(), {
+        concurrency: 1,
+        fetchPage: async () => {
+          pages += 1;
+          return Array.from({ length: GGQ_PAGE_SIZE }, (_, i) => (
+            gqMatch(40 - i, ["ggq-0", "b", "c", "d", "e", "f", "g", "h", "i", "j"], "16.22.1")
+          ));
+        },
+      });
+      expect(pages).toBe(3);
+      expect(store.takeGqDeepJob()).toBeNull();
+      expect(store.stats("16.22").games).toBe(1);
     } finally {
       store.close();
       await rm(dir, { recursive: true, force: true });

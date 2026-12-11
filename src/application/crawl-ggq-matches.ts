@@ -1,6 +1,6 @@
 import type { MatchSample } from "../domain/collection-match";
 import { recordCount, timed, timedAsync } from "../infrastructure/collection/collect-timings";
-import { fetchGqMayhemPage, gqNextPage, gqRetryable, GqHttpError } from "../infrastructure/collection/ggq-client";
+import { fetchGqMayhemPage, gqLinkNextPage, gqNextPage, gqRetryable, GqHttpError } from "../infrastructure/collection/ggq-client";
 import { gqTakeAlpha } from "../infrastructure/collection/sqlite-ggq";
 import type { SqliteCollectionStore } from "../infrastructure/collection/sqlite-store";
 
@@ -8,7 +8,7 @@ export const GGQ_CONCURRENCY = 8;
 export const GGQ_MAX_CONCURRENCY = 12;
 export const GGQ_MIN_CONCURRENCY = 2;
 
-type GqJob = { puuid: string; page: number };
+type GqJob = { puuid: string; page: number; deep: boolean };
 type GqFetched = { job: GqJob; rows?: unknown[]; error?: unknown };
 
 export async function crawlGqMatches(
@@ -24,11 +24,14 @@ export async function crawlGqMatches(
   const maxWorkers = Math.max(1, Math.min(options.concurrency ?? GGQ_CONCURRENCY, GGQ_MAX_CONCURRENCY));
   const floor = Math.min(GGQ_MIN_CONCURRENCY, maxWorkers);
   const patch = store.latestPatch();
+  const linked = store.seedLinkedGqHistory();
+  if (linked) console.log(`이미 붙은 사람 ${linked}명의 예전 전적을 엽니다.`);
   if (patch && !gqTakeAlpha()) store.seedGqHotFromPatch(patch);
   store.coolGqParked();
 
   let cap = maxWorkers;
   let inflight = 0;
+  let inflightDeep = 0;
   let pauseUntil = 0;
   let recovered = 0;
   const done: GqFetched[] = [];
@@ -38,12 +41,26 @@ export async function crawlGqMatches(
     wake = undefined;
   };
 
+  const takeJob = (): GqJob | null => {
+    const preferDeep = inflightDeep < Math.ceil(cap * 0.75);
+    if (preferDeep) {
+      const deep = store.takeGqDeepJob();
+      if (deep) return { ...deep, deep: true };
+      const live = store.takeGqJob();
+      return live ? { ...live, deep: false } : null;
+    }
+    const live = store.takeGqJob();
+    if (live) return { ...live, deep: false };
+    const deep = store.takeGqDeepJob();
+    return deep ? { ...deep, deep: true } : null;
+  };
+
   const launch = () => {
     while (inflight < cap && Date.now() >= pauseUntil && !stopping()) {
-      const taken = store.takeGqJob();
-      if (!taken) break;
-      const job: GqJob = taken;
+      const job = takeJob();
+      if (!job) break;
       inflight += 1;
+      if (job.deep) inflightDeep += 1;
       void timedAsync("ggq-history", () => fetchPage(job.puuid, job.page)).then(
         rows => {
           done.push({ job, rows });
@@ -73,6 +90,7 @@ export async function crawlGqMatches(
     }
     const item = done.shift()!;
     inflight -= 1;
+    if (item.job.deep) inflightDeep -= 1;
     if (!stopping()) launch();
     if (item.error !== undefined) {
       store.releaseGqJob(item.job.puuid);
@@ -94,7 +112,9 @@ export async function crawlGqMatches(
     recordCount("job-ggq-history");
     const { added } = timed("ggq-ingest", () => store.ingestGqPage(rows));
     for (const sample of added) options.onSaved?.(sample);
-    if (added.length === 0) {
+    if (item.job.deep) {
+      store.completeGqJob(item.job.puuid, gqLinkNextPage(rows, item.job.page));
+    } else if (added.length === 0) {
       recordCount("ggq-skip-empty");
       store.completeGqJob(item.job.puuid, null);
     } else {
