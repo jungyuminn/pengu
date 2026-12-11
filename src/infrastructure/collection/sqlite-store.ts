@@ -17,8 +17,9 @@ import { ggqSample } from "./ggq-sample";
 import {
   completeGqJob, coolGqParked, ensureGqQueue, gqTakeAlpha, hasGqPending,
   listPeerPuuids, releaseGqClaims, releaseGqJob, seedGqHot,
-  seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqJob,
+  seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqDeepJob, takeGqJob,
 } from "./sqlite-ggq";
+import { seedLinkedGqHistory } from "./ggq-link-history";
 
 export interface CollectionRun {
   id: string;
@@ -44,6 +45,7 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     this.transaction(() => {
       ensureGqQueue(this.db);
       const peer = this.db.prepare("INSERT OR IGNORE INTO chain_peers(ref,puuid) VALUES(?,?)");
+      const stored = this.db.prepare("SELECT 1 FROM matches WHERE platform=? AND game_id=?");
       const hot: string[] = [];
       for (const raw of rows) {
         try {
@@ -51,6 +53,11 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
           const patch = samplePatch(mapped.sample, mapped.sample.gameId);
           if (floor && comparePatches(patch, floor) < 0) {
             recordCount("ggq-old-patch");
+            if (stored.get(mapped.sample.platform, mapped.sample.gameId)) {
+              saveAccountLinks(this.db, mapped.sample);
+              saveMmrAliases(this.db, mapped.sample);
+              for (const [ref, puuid] of mapped.peers) peer.run(ref, puuid);
+            }
             continue;
           }
           live += 1;
@@ -113,8 +120,16 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     return this.transaction(() => coolGqParked(this.db));
   }
 
+  seedLinkedGqHistory(): number {
+    return seedLinkedGqHistory(this.db);
+  }
+
   takeGqJob(): { puuid: string; page: number } | null {
     return timed("ggq-take", () => this.transaction(() => takeGqJob(this.db)));
+  }
+
+  takeGqDeepJob(): { puuid: string; page: number } | null {
+    return timed("ggq-take", () => this.transaction(() => takeGqDeepJob(this.db)));
   }
 
   completeGqJob(puuid: string, nextPage: number | null): void {

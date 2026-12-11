@@ -14,8 +14,14 @@ export function ensureGqQueue(db: DatabaseSync): void {
   if (!hasColumn(db, "seq")) {
     db.exec("ALTER TABLE ggq_queue ADD COLUMN seq INTEGER NOT NULL DEFAULT 0");
   }
-  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_seq ON ggq_queue(page DESC, seq DESC, puuid) WHERE done=0 AND hot=1");
-  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_alpha ON ggq_queue(page, puuid) WHERE done=0 AND hot=1");
+  if (!hasColumn(db, "deep")) {
+    db.exec("ALTER TABLE ggq_queue ADD COLUMN deep INTEGER NOT NULL DEFAULT 0");
+    db.exec("DROP INDEX IF EXISTS ggq_take_seq");
+    db.exec("DROP INDEX IF EXISTS ggq_take_alpha");
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_seq ON ggq_queue(page DESC, seq DESC, puuid) WHERE done=0 AND hot=1 AND deep=0");
+  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_alpha ON ggq_queue(page, puuid) WHERE done=0 AND hot=1 AND deep=0");
+  db.exec("CREATE INDEX IF NOT EXISTS ggq_take_deep ON ggq_queue(page, puuid) WHERE done=0 AND deep=1");
 }
 
 export function gqTakeAlpha(): boolean {
@@ -85,14 +91,25 @@ export function takeGqJob(db: DatabaseSync): { puuid: string; page: number } | n
   const hot = gqTakeAlpha()
     ? db.prepare(
       `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_alpha
-       WHERE done=0 AND hot=1 ORDER BY page, puuid LIMIT 1`,
+       WHERE done=0 AND hot=1 AND deep=0 ORDER BY page, puuid LIMIT 1`,
     ).get() as { puuid: string; page: number } | undefined
     : db.prepare(
       `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_seq
-       WHERE done=0 AND hot=1 ORDER BY page DESC, seq DESC, puuid LIMIT 1`,
+       WHERE done=0 AND hot=1 AND deep=0 ORDER BY page DESC, seq DESC, puuid LIMIT 1`,
     ).get() as { puuid: string; page: number } | undefined;
   const row = hot ?? db.prepare(
-    "SELECT puuid, page FROM ggq_queue WHERE done=0 ORDER BY page DESC, puuid LIMIT 1",
+    "SELECT puuid, page FROM ggq_queue WHERE done=0 AND deep=0 ORDER BY page DESC, puuid LIMIT 1",
+  ).get() as { puuid: string; page: number } | undefined;
+  if (!row) return null;
+  claimGqJob(db, row.puuid);
+  return row;
+}
+
+export function takeGqDeepJob(db: DatabaseSync): { puuid: string; page: number } | null {
+  ensureGqQueue(db);
+  const row = db.prepare(
+    `SELECT puuid, page FROM ggq_queue INDEXED BY ggq_take_deep
+     WHERE done=0 AND deep=1 ORDER BY page, puuid LIMIT 1`,
   ).get() as { puuid: string; page: number } | undefined;
   if (!row) return null;
   claimGqJob(db, row.puuid);
@@ -100,7 +117,8 @@ export function takeGqJob(db: DatabaseSync): { puuid: string; page: number } | n
 }
 
 export function completeGqJob(db: DatabaseSync, puuid: string, nextPage: number | null): void {
-  if (nextPage === null) db.prepare("UPDATE ggq_queue SET done=1 WHERE puuid=?").run(puuid);
+  ensureGqQueue(db);
+  if (nextPage === null) db.prepare("UPDATE ggq_queue SET done=1, deep=0 WHERE puuid=?").run(puuid);
   else db.prepare("UPDATE ggq_queue SET page=?, done=0 WHERE puuid=?").run(nextPage, puuid);
 }
 
