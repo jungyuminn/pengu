@@ -4,7 +4,6 @@ contextBridge.exposeInMainWorld("pengu", {
   getState: () => ipcRenderer.invoke("pengu:get-state"),
   toggleOverlay: (enabled: boolean) => ipcRenderer.invoke("pengu:toggle-overlay", enabled),
   setTheme: (theme: string) => ipcRenderer.invoke("pengu:set-theme", theme),
-  sync: () => ipcRenderer.invoke("pengu:sync"),
   preview: () => ipcRenderer.invoke("pengu:preview"),
   championDetail: (championId: number) => ipcRenderer.invoke("pengu:champion-detail", championId),
   match: (gameId: number) => ipcRenderer.invoke("pengu:match", gameId),

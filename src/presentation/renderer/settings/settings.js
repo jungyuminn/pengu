@@ -65,14 +65,9 @@ function isBusyMessage(message) {
 function setBusy(message) {
   const busy = isBusyMessage(message);
   const status = document.querySelector("#syncStatus");
-  if (status) {
-    status.classList.toggle("is-busy", busy);
-    status.setAttribute("aria-busy", busy ? "true" : "false");
-  }
-  const sync = document.querySelector("#sync");
-  if (!sync) return;
-  sync.classList.toggle("is-busy", busy);
-  if (!sync.dataset.pending) sync.disabled = busy;
+  if (!status) return;
+  status.classList.toggle("is-busy", busy);
+  status.setAttribute("aria-busy", busy ? "true" : "false");
 }
 
 function messageKind(message) {
@@ -177,21 +172,6 @@ window.addEventListener("DOMContentLoaded", async () => {
 
   overlayEnabled.addEventListener("change", async () => {
     paint(await window.pengu.toggleOverlay(overlayEnabled.checked));
-  });
-  document.querySelector("#sync")?.addEventListener("click", async () => {
-    const button = document.querySelector("#sync");
-    if (!button || button.disabled) return;
-    button.disabled = true;
-    button.dataset.pending = "1";
-    button.classList.add("is-busy");
-    try {
-      paint(await window.pengu.sync());
-    } finally {
-      delete button.dataset.pending;
-      const busy = isBusyMessage(shownMessage);
-      button.disabled = busy;
-      button.classList.toggle("is-busy", busy);
-    }
   });
   document.querySelector("#preview")?.addEventListener("click", async () => {
     paint(await window.pengu.preview());
