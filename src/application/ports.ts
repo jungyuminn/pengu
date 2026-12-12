@@ -1,5 +1,6 @@
 import type { OverlayItem, OverlayView, StatsSnapshot } from "../domain/augment";
 import type { ChampionAugmentRow, ChampionDetail } from "../domain/champion-detail";
+import type { ArenaProfile } from "../domain/arena";
 import type { MayhemProfile } from "../domain/mayhem";
 import type { ThemeMode } from "../domain/theme";
 
@@ -25,6 +26,8 @@ export interface LeagueSession {
   phase: string;
   championId: number | null;
   championName: string | null;
+  queueId?: number | null;
+  gameMode?: string | null;
 }
 
 export interface LeagueReader {
@@ -51,6 +54,16 @@ export interface MayhemHistorySource {
   fetchRecent(knownIds: ReadonlySet<number>, pages: number): Promise<MayhemProfile | null>;
 }
 
+export interface ArenaHistoryStore {
+  readActive(): Promise<ArenaProfile | null>;
+  read(puuid: string): Promise<ArenaProfile | null>;
+  write(profile: ArenaProfile): Promise<void>;
+}
+
+export interface ArenaHistorySource {
+  fetchRecent(knownIds: ReadonlySet<number>, pages: number): Promise<ArenaProfile | null>;
+}
+
 export interface ScreenPage {
   hasWindow: boolean;
   text: string;
@@ -69,6 +82,7 @@ export interface LiveGame {
   championName?: string | null;
   started?: boolean;
   itemIds?: number[];
+  gameMode?: string | null;
 }
 
 export interface OverlayBuildSource {
