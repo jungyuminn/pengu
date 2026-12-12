@@ -11,6 +11,7 @@ import {
   skipMissedStartPick,
   shouldReadAugmentScreen,
 } from "../domain/mayhem-augment";
+import { overlayLaneFor } from "../domain/overlay-lane";
 import { isLikelyTitleSlotText, matchAugment } from "../domain/match-name";
 import { offerCardsVisible } from "../domain/offer-frame";
 import { offerMissNotice } from "../domain/offer-miss";
@@ -65,7 +66,7 @@ export class OverlayCycle {
 
   async syncChampSelectSpells(): Promise<void> {
     const session = await this.league.readSession();
-    if (session?.phase !== "ChampSelect") {
+    if (session?.phase !== "ChampSelect" || overlayLaneOf(session, null) !== "mayhem") {
       this.champSpells.reset();
       return;
     }
@@ -83,7 +84,8 @@ export class OverlayCycle {
       overlayChampionFor(champions, championId) ?? overlayChampionByName(champions, live?.championName);
     if (session?.phase === "ChampSelect") {
       this.resetMatch();
-      await this.champSpells.apply(championId);
+      if (overlayLaneOf(session, null) === "mayhem") await this.champSpells.apply(championId);
+      else this.champSpells.reset();
       this.say(champion ? `챔피언 선택 · ${champion.name}` : "챔피언 선택");
       return { snapshot, pinWindow: false, view: hidden(snapshot) };
     }
@@ -93,6 +95,13 @@ export class OverlayCycle {
     if (!playing) {
       this.say(`대기 (${session?.phase ?? "없음"})`);
       this.resetMatch();
+      return { snapshot, pinWindow: false, view: hidden(snapshot) };
+    }
+
+    const lane = overlayLaneOf(session, live);
+    if (lane !== "mayhem") {
+      this.resetOcr();
+      this.say(lane === "arena" ? "아레나" : `대기 (${session?.phase ?? "없음"})`);
       return { snapshot, pinWindow: false, view: hidden(snapshot) };
     }
 
@@ -377,6 +386,14 @@ function idleView(): OverlayView {
 function previewText(text: string | undefined): string {
   const clipped = (text ?? "").replace(/\s+/g, " ").trim().slice(0, 60);
   return clipped || "없음";
+}
+
+function overlayLaneOf(
+  session: { queueId?: number | null; gameMode?: string | null } | null,
+  live: { gameMode?: string | null } | null,
+) {
+  if (live?.gameMode) return overlayLaneFor(null, live.gameMode);
+  return overlayLaneFor(session?.queueId, session?.gameMode);
 }
 
 function matchReady(live: LiveGame | null): live is LiveGame {

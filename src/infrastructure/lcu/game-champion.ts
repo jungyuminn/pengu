@@ -7,6 +7,7 @@ export interface GameflowMember {
 
 export interface GameflowSession {
   gameData?: {
+    queue?: { id?: number; gameMode?: string };
     playerChampionSelections?: Array<{
       championId?: number;
       summonerInternalName?: string;
@@ -14,6 +15,7 @@ export interface GameflowSession {
     teamOne?: GameflowMember[];
     teamTwo?: GameflowMember[];
   };
+  map?: { gameMode?: string };
 }
 
 export interface CurrentSummoner {

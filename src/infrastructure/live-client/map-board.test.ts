@@ -29,6 +29,7 @@ describe("liveBoardFromPayload", () => {
     expect(liveGameFromPayload(payload)?.championName).toBe("Yasuo");
     expect(liveGameFromPayload(payload)?.itemIds).toEqual([3078]);
     expect(liveGameFromPayload(payload)?.started).toBe(true);
+    expect(liveGameFromPayload(payload)?.gameMode).toBe("ARAM");
   });
 
   it("treats a live payload without GameStart as still loading", () => {

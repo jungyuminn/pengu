@@ -62,7 +62,8 @@ class FixedLeague implements LeagueReader {
 class FixedLive implements LiveGameReader {
   constructor(private game: LiveGame | null) {}
   async read(): Promise<LiveGame | null> {
-    return this.game;
+    if (!this.game) return null;
+    return { gameMode: "KIWI", ...this.game };
   }
 }
 
@@ -111,7 +112,7 @@ describe("OverlayCycle", () => {
     const champions: Array<number | null> = [];
     const cycle = new OverlayCycle(
       new MemoryCache(withAugments),
-      new FixedLeague({ phase: "ChampSelect", championId: 157, championName: null }),
+      new FixedLeague({ phase: "ChampSelect", championId: 157, championName: null, queueId: 2400, gameMode: "KIWI" }),
       new RecordingScreen(),
       { read: async () => null },
       { itemsFor: async () => [] },
@@ -155,6 +156,64 @@ describe("OverlayCycle", () => {
       ["삼위일체", true],
       ["마나무네", false],
     ]);
+  });
+
+  it("hides the mayhem overlay during arena", async () => {
+    const screen = new RecordingScreen();
+    const cycle = new OverlayCycle(
+      new MemoryCache(withAugments),
+      new FixedLeague({
+        phase: "InProgress",
+        championId: 157,
+        championName: null,
+        queueId: 1700,
+        gameMode: "CHERRY",
+      }),
+      screen,
+      new FixedLive({
+        gameTime: 180,
+        level: 8,
+        isDead: false,
+        championName: "Yasuo",
+        gameMode: "CHERRY",
+        itemIds: [3078],
+      }),
+      { itemsFor: async () => [{ name: "삼위일체", iconUrl: "trinity.png" }] },
+    );
+
+    const { view, pinWindow } = await cycle.tick();
+    expect(view.visible).toBe(false);
+    expect(view.build).toEqual([]);
+    expect(view.cards).toEqual([]);
+    expect(pinWindow).toBe(false);
+    expect(screen.calls).toBe(0);
+  });
+
+  it("does not apply mayhem spells in arena champ select", async () => {
+    const applied: Array<number | null> = [];
+    const cycle = new OverlayCycle(
+      new MemoryCache(withAugments),
+      new FixedLeague({
+        phase: "ChampSelect",
+        championId: 157,
+        championName: null,
+        queueId: 1700,
+        gameMode: "CHERRY",
+      }),
+      new RecordingScreen(),
+      { read: async () => null },
+      { itemsFor: async () => [] },
+      () => undefined,
+      {
+        apply: async (championId) => {
+          applied.push(championId);
+        },
+        reset() {},
+      },
+    );
+
+    await cycle.tick();
+    expect(applied).toEqual([]);
   });
 
   it("shows the core build when Pengu starts in an already running game", async () => {
