@@ -1,4 +1,5 @@
-import { isMayhemQueue, type MayhemMatch, type MayhemPlayer } from "../../domain/mayhem";
+import { versionPatch } from "../../domain/collection-match";
+import { isMayhemQueue, type MayhemMatch, type MayhemPlayer, type MayhemResult } from "../../domain/mayhem";
 
 export interface LcuSummoner {
   puuid?: string;
@@ -38,6 +39,7 @@ interface LcuPlayer {
 
 export interface LcuParticipant {
   participantId?: number;
+  puuid?: string;
   teamId?: number;
   championId?: number;
   spell1Id?: number;
@@ -65,6 +67,8 @@ export interface LcuParticipant {
   playerAugment4?: number;
   playerAugment5?: number;
   playerAugment6?: number;
+  placement?: number;
+  subteamPlacement?: number;
 }
 
 interface LcuStats extends LcuParticipant {}
@@ -90,6 +94,11 @@ export function gamesFromList(payload: LcuMatchList | null | undefined): unknown
   return [];
 }
 
+export function mapMayhemResult(raw: unknown, puuid: string): MayhemResult | null {
+  const match = mapMayhemGame(raw, puuid);
+  return match ? { gameId: match.gameId, win: match.win, patch: match.patch ?? null } : null;
+}
+
 export function mapMayhemGame(raw: unknown, puuid: string): MayhemMatch | null {
   if (!raw || typeof raw !== "object") return null;
   const game = raw as LcuGame;
@@ -100,6 +109,7 @@ export function mapMayhemGame(raw: unknown, puuid: string): MayhemMatch | null {
   const participant = findParticipant(game, puuid);
   if (!participant) return null;
   const stats = participant.stats ?? participant;
+  const patch = versionPatch(game.gameVersion);
   return {
     gameId,
     playedAt: Number(game.gameCreation) || 0,
@@ -111,6 +121,7 @@ export function mapMayhemGame(raw: unknown, puuid: string): MayhemMatch | null {
     assists: Number(stats.assists) || 0,
     augmentIds: augmentIdsOf(stats),
     players: playersOf(game),
+    ...(patch ? { patch } : {}),
   };
 }
 
@@ -124,8 +135,11 @@ export function mayhemGameId(raw: unknown): number | null {
 
 function findParticipant(game: LcuGame, puuid: string): LcuParticipant | null {
   const identity = game.participantIdentities?.find((row) => row.player?.puuid === puuid);
-  if (identity?.participantId == null) return null;
-  return game.participants?.find((row) => row.participantId === identity.participantId) ?? null;
+  if (identity?.participantId != null) {
+    const byId = game.participants?.find((row) => row.participantId === identity.participantId);
+    if (byId) return byId;
+  }
+  return game.participants?.find((row) => row.puuid === puuid) ?? null;
 }
 
 function playersOf(game: LcuGame): MayhemPlayer[] {

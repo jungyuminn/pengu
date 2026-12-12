@@ -1,5 +1,9 @@
+import { CURRENT_MAYHEM_SEASON, mayhemSeason, type MayhemSeason } from "./mayhem-seasons";
+
 export const MAYHEM_QUEUE_ID = 2400;
 export const MAYHEM_MATCH_CAP = 100;
+export const MAYHEM_RECORD_CAP = 1000;
+export const MAYHEM_CATCH_UP_PAGES = 5;
 
 export interface MayhemPlayer {
   puuid: string;
@@ -31,6 +35,13 @@ export interface MayhemMatch {
   assists: number;
   augmentIds: number[];
   players: MayhemPlayer[];
+  patch?: string | null;
+}
+
+export interface MayhemResult {
+  gameId: number;
+  win: boolean;
+  patch?: string | null;
 }
 
 export interface MayhemProfile {
@@ -39,6 +50,8 @@ export interface MayhemProfile {
   tagLine: string;
   profileIconId?: number | null;
   matches: MayhemMatch[];
+  record?: MayhemResult[];
+  sessionCatchUp?: boolean;
 }
 
 export function isMayhemQueue(queueId: number | null | undefined, gameMode?: string | null): boolean {
@@ -48,6 +61,24 @@ export function isMayhemQueue(queueId: number | null | undefined, gameMode?: str
 
 export function hasMayhemBoard(match: MayhemMatch | null | undefined): boolean {
   return (match?.players?.length ?? 0) >= 2;
+}
+
+export function hasMayhemRecordPatch(row: MayhemResult | MayhemMatch | null | undefined): boolean {
+  return row?.patch != null && mayhemSeason(row.patch) != null;
+}
+
+export function seasonMayhemRecord(
+  record: readonly MayhemResult[],
+  season: MayhemSeason = CURRENT_MAYHEM_SEASON,
+): MayhemResult[] {
+  return record.filter((row) => mayhemSeason(row.patch ?? "") === season);
+}
+
+export function seasonMayhemMatches(
+  matches: readonly MayhemMatch[],
+  season: MayhemSeason = CURRENT_MAYHEM_SEASON,
+): MayhemMatch[] {
+  return matches.filter((row) => mayhemSeason(row.patch ?? "") === season);
 }
 
 export function richerMayhemMatch(left: MayhemMatch, right: MayhemMatch): MayhemMatch {
@@ -66,5 +97,6 @@ export function richerMayhemMatch(left: MayhemMatch, right: MayhemMatch): Mayhem
     assists: right.assists,
     augmentIds,
     players,
+    patch: right.patch || left.patch,
   };
 }

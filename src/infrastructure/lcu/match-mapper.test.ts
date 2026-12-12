@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gamesFromList, mapMayhemGame, summonerName } from "./match-mapper";
+import { gamesFromList, mapMayhemGame, mapMayhemResult, summonerName } from "./match-mapper";
 
 describe("match-mapper", () => {
   it("reads the logged-in summoner", () => {
@@ -96,6 +96,21 @@ describe("match-mapper", () => {
         },
       ],
     });
+  });
+
+  it("reads a win from a summary row keyed by puuid", () => {
+    expect(
+      mapMayhemResult(
+        {
+          gameId: 9,
+          queueId: 2400,
+          gameMode: "KIWI",
+          gameVersion: "16.23.1",
+          participants: [{ puuid: "me", stats: { win: true } }],
+        },
+        "me",
+      ),
+    ).toEqual({ gameId: 9, win: true, patch: "16.23" });
   });
 
   it("ignores summoners rift", () => {

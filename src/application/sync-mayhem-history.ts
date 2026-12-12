@@ -1,10 +1,17 @@
-import { hasMayhemBoard, type MayhemProfile } from "../domain/mayhem";
-import { mergeMayhemMatches } from "./merge-mayhem-matches";
+import { hasMayhemBoard, hasMayhemRecordPatch, MAYHEM_CATCH_UP_PAGES, type MayhemProfile } from "../domain/mayhem";
+import { mergeMayhemMatches, mergeMayhemRecord, recordFromMatches } from "./merge-mayhem-matches";
 import type { MayhemHistorySource, MayhemHistoryStore } from "./ports";
 
 const DEEP_PAGES = 5;
 const FRESH_PAGES = 1;
 const DEEP_EVERY_MS = 6 * 60 * 60 * 1000;
+
+export function mayhemHistoryPages(profile: MayhemProfile | null, deep: boolean): number {
+  if (!profile?.sessionCatchUp || !Array.isArray(profile.record)) return MAYHEM_CATCH_UP_PAGES;
+  if (!profile.record.some(hasMayhemRecordPatch)) return MAYHEM_CATCH_UP_PAGES;
+  if (!profile.matches.length) return MAYHEM_CATCH_UP_PAGES;
+  return deep ? DEEP_PAGES : FRESH_PAGES;
+}
 
 export class SyncMayhemHistory {
   private busy: Promise<MayhemProfile | null> | null = null;
@@ -28,7 +35,7 @@ export class SyncMayhemHistory {
     const deep = forceDeep || Date.now() - this.lastDeepAt > DEEP_EVERY_MS;
     const incoming = await this.source.fetchRecent(
       new Set((active?.matches ?? []).filter(hasMayhemBoard).map((row) => row.gameId)),
-      deep ? DEEP_PAGES : FRESH_PAGES,
+      mayhemHistoryPages(active, deep),
     );
     if (!incoming) return active;
     if (deep) this.lastDeepAt = Date.now();
@@ -40,6 +47,11 @@ export class SyncMayhemHistory {
       tagLine: incoming.tagLine || stored?.tagLine || "",
       profileIconId: incoming.profileIconId ?? stored?.profileIconId ?? null,
       matches: mergeMayhemMatches(stored?.matches ?? [], incoming.matches),
+      record: mergeMayhemRecord(
+        stored?.record ?? recordFromMatches(stored?.matches ?? []),
+        incoming.record ?? recordFromMatches(incoming.matches),
+      ),
+      sessionCatchUp: incoming.sessionCatchUp || stored?.sessionCatchUp,
     };
     await this.store.write(profile);
     return profile;

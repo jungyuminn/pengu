@@ -1,5 +1,8 @@
 import type { HistoryPage } from "../../application/collect-matches";
+import { isArenaQueue } from "../../domain/arena";
 import { InvalidSample } from "../../domain/collection-match";
+import type { MayhemResult } from "../../domain/mayhem";
+import { mapMayhemResult, type LcuGame } from "../lcu/match-mapper";
 import { listedMayhemPage } from "./listed-history";
 import { timedAsync } from "./collect-timings";
 
@@ -16,11 +19,25 @@ export class SgpHistory {
   ) {}
 
   async page(puuid: string, startIndex: number): Promise<HistoryPage> {
+    return sgpMayhemPage(await this.summary(puuid, startIndex), startIndex);
+  }
+
+  async arenaIds(puuid: string, startIndex: number): Promise<{ gameIds: number[]; nextPage: number | null }> {
+    return sgpArenaIds(await this.summary(puuid, startIndex), startIndex);
+  }
+
+  async mayhemRecord(
+    puuid: string,
+    startIndex: number,
+  ): Promise<{ gameIds: number[]; results: MayhemResult[]; nextPage: number | null }> {
+    return sgpMayhemRecord(await this.summary(puuid, startIndex), puuid, startIndex);
+  }
+
+  private async summary(puuid: string, startIndex: number): Promise<unknown> {
     if (!Number.isSafeInteger(startIndex) || startIndex < 0 || startIndex >= SGP_HISTORY_CAP) {
       throw new InvalidSample("history-offset");
     }
-    const raw = await timedAsync("sgp-history", () => this.getJson(sgpSummaryUrl(puuid, startIndex), this.token));
-    return sgpMayhemPage(raw, startIndex);
+    return timedAsync("sgp-history", () => this.getJson(sgpSummaryUrl(puuid, startIndex), this.token));
   }
 }
 
@@ -37,18 +54,62 @@ export function sgpSummaryUrl(puuid: string, startIndex: number): string {
 }
 
 export function sgpMayhemPage(raw: unknown, startIndex: number): HistoryPage {
-  const games = raw && typeof raw === "object" && Array.isArray((raw as { games?: unknown[] }).games)
+  const games = sgpGames(raw);
+  return listedMayhemPage(games.map(sgpListRow).filter(row => row !== null), sgpNextIndex(games.length, startIndex));
+}
+
+export function sgpMayhemRecord(
+  raw: unknown,
+  puuid: string,
+  startIndex: number,
+): { gameIds: number[]; results: MayhemResult[]; nextPage: number | null } {
+  const games = sgpGames(raw);
+  const jsons = games.flatMap((row) => {
+    const json = sgpJson(row);
+    return json ? [json] : [];
+  });
+  const page = listedMayhemPage(jsons, sgpNextIndex(games.length, startIndex));
+  return {
+    gameIds: page.gameIds,
+    nextPage: page.nextPage,
+    results: jsons.flatMap((row) => {
+      const result = mapMayhemResult(row, puuid);
+      return result ? [result] : [];
+    }),
+  };
+}
+
+export function sgpArenaIds(raw: unknown, startIndex: number): { gameIds: number[]; nextPage: number | null } {
+  const games = sgpGames(raw);
+  return {
+    gameIds: games.flatMap((row) => {
+      const listed = sgpListRow(row);
+      return listed && isArenaQueue(listed.queueId, listed.gameMode) && listed.gameId > 0 ? [listed.gameId] : [];
+    }),
+    nextPage: sgpNextIndex(games.length, startIndex),
+  };
+}
+
+function sgpGames(raw: unknown): unknown[] {
+  return raw && typeof raw === "object" && Array.isArray((raw as { games?: unknown[] }).games)
     ? (raw as { games: unknown[] }).games
     : [];
-  const nextPage = games.length >= SGP_HISTORY_PAGE && startIndex + SGP_HISTORY_PAGE < SGP_HISTORY_CAP
+}
+
+function sgpNextIndex(gameCount: number, startIndex: number): number | null {
+  return gameCount >= SGP_HISTORY_PAGE && startIndex + SGP_HISTORY_PAGE < SGP_HISTORY_CAP
     ? startIndex + SGP_HISTORY_PAGE
     : null;
-  return listedMayhemPage(games.map(sgpListRow).filter(row => row !== null), nextPage);
+}
+
+function sgpJson(raw: unknown): LcuGame | null {
+  if (!raw || typeof raw !== "object") return null;
+  const json = (raw as { json?: unknown }).json;
+  return json && typeof json === "object" ? (json as LcuGame) : null;
 }
 
 function sgpListRow(raw: unknown): { gameId: number; queueId: number; gameMode: string; gameVersion: string } | null {
-  if (!raw || typeof raw !== "object") return null;
-  const json = (raw as { json?: Record<string, unknown> }).json;
+  const json = sgpJson(raw);
   if (!json) return null;
   return {
     gameId: Number(json.gameId),

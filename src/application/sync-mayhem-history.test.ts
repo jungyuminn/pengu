@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { MayhemProfile } from "../domain/mayhem";
-import { SyncMayhemHistory } from "./sync-mayhem-history";
+import { MAYHEM_CATCH_UP_PAGES, type MayhemProfile } from "../domain/mayhem";
+import { mayhemHistoryPages, SyncMayhemHistory } from "./sync-mayhem-history";
 
 describe("SyncMayhemHistory", () => {
   it("merges new mayhem games onto the stored account", async () => {
@@ -67,11 +67,42 @@ describe("SyncMayhemHistory", () => {
         gameName: "펭귄",
         tagLine: "KR1",
         matches: [game(1, 1)],
+        record: [{ gameId: 1, win: true, patch: "16.23" }],
+        sessionCatchUp: true,
       }),
     );
     await sync.execute(false);
     await sync.execute(true);
     expect(pages).toEqual([1, 5]);
+  });
+
+  it("scans the session window the first time, then only the newest page", async () => {
+    expect(mayhemHistoryPages(null, false)).toBe(MAYHEM_CATCH_UP_PAGES);
+    expect(mayhemHistoryPages({ puuid: "p", gameName: "펭귄", tagLine: "KR1", matches: [] }, false))
+      .toBe(MAYHEM_CATCH_UP_PAGES);
+    const stored = {
+      puuid: "p",
+      gameName: "펭귄",
+      tagLine: "KR1",
+      matches: [game(1, 1)],
+      record: [{ gameId: 1, win: true, patch: "16.23" }],
+      sessionCatchUp: true,
+    };
+    expect(mayhemHistoryPages(stored, false)).toBe(1);
+    expect(mayhemHistoryPages(stored, true)).toBe(5);
+
+    const pages: number[] = [];
+    const sync = new SyncMayhemHistory(
+      {
+        fetchRecent: async (_known, count) => {
+          pages.push(count);
+          return { puuid: "p", gameName: "펭귄", tagLine: "KR1", matches: [] };
+        },
+      },
+      memoryStore({ puuid: "p", gameName: "펭귄", tagLine: "KR1", matches: [] }),
+    );
+    await sync.execute(false);
+    expect(pages).toEqual([MAYHEM_CATCH_UP_PAGES]);
   });
 });
 

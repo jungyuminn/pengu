@@ -33,6 +33,7 @@ describe("buildHomeFeed", () => {
             assists: 11,
             augmentIds: [1001],
             players: [],
+            patch: "16.23",
           },
           {
             gameId: 8,
@@ -45,6 +46,7 @@ describe("buildHomeFeed", () => {
             assists: 3,
             augmentIds: [],
             players: [],
+            patch: "16.23",
           },
         ],
       },
@@ -57,6 +59,7 @@ describe("buildHomeFeed", () => {
     expect(feed.wins).toBe(1);
     expect(feed.winRate).toBe(50);
     expect(feed.kda).toBe("2.56");
+    expect(feed.mmr).toBeNull();
     expect(feed.matches[0]?.championName).toBe("이즈");
     expect(feed.matches[0]?.kda).toBe("9.50");
     expect(feed.matches[0]?.mvp).toBe(false);
@@ -68,6 +71,43 @@ describe("buildHomeFeed", () => {
       iconUrl: "a.png",
       description: "은색 증강 설명",
     });
+  });
+
+  it("counts wins from the 1000-game record instead of the listed matches", () => {
+    const feed = buildHomeFeed(
+      snapshot(),
+      {
+        puuid: "p",
+        gameName: "펭귄",
+        tagLine: "KR1",
+        matches: [
+          {
+            gameId: 9,
+            playedAt: 2,
+            championId: 2,
+            win: true,
+            kills: 8,
+            durationSec: 1200,
+            deaths: 2,
+            assists: 11,
+            augmentIds: [],
+            players: [],
+            patch: "16.23",
+          },
+        ],
+        record: [
+          { gameId: 9, win: true, patch: "16.23" },
+          { gameId: 8, win: false, patch: "16.23" },
+          { gameId: 7, win: true, patch: "16.23" },
+          { gameId: 6, win: true, patch: "16.11" },
+        ],
+      },
+      new Map(),
+    );
+    expect(feed.games).toBe(3);
+    expect(feed.wins).toBe(2);
+    expect(feed.winRate).toBeCloseTo(66.67, 1);
+    expect(feed.matches).toHaveLength(1);
   });
 
   it("marks a match as MVP when the logged-in player led the lobby", () => {

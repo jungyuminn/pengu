@@ -36,6 +36,43 @@ describe("LcuMayhemHistory", () => {
     expect(paths.some((path) => path.endsWith("/games/12"))).toBe(true);
     expect(profile?.matches.map((row) => row.gameId)).toEqual([12]);
   });
+
+  it("uses the session list of 1000 games when catching up, and only loads 100 boards", async () => {
+    const details: number[] = [];
+    const starts: number[] = [];
+    const source = new LcuMayhemHistory(
+      async (path) => {
+        if (path.includes("/lol-summoner/")) return summoner();
+        if (path.includes("/entitlements/")) return { accessToken: "x".repeat(24) };
+        if (path.includes("/matches?")) throw new Error("LCU list should not run");
+        const id = Number(path.split("/").at(-1));
+        details.push(id);
+        return detail(id);
+      },
+      async () => ({
+        mayhemRecord: async (_puuid: string, startIndex: number) => {
+          starts.push(startIndex);
+          if (startIndex !== 0) return { gameIds: [], results: [], nextPage: null };
+          const gameIds = Array.from({ length: 150 }, (_, i) => i + 1);
+          return {
+            gameIds,
+            results: gameIds.map((id) => ({ gameId: id, win: id % 2 === 0 })),
+            nextPage: 200,
+          };
+        },
+      }) as never,
+    );
+    const profile = await source.fetchRecent(new Set([1, 2]), 5);
+    expect(starts).toEqual([0, 200]);
+    expect(details).toHaveLength(98);
+    expect(details).not.toContain(1);
+    expect(details).not.toContain(2);
+    expect(profile?.matches).toHaveLength(98);
+    expect(profile?.matches[0]?.gameId).toBe(3);
+    expect(profile?.record).toHaveLength(150);
+    expect(profile?.record?.filter((row) => row.win)).toHaveLength(75);
+    expect(profile?.sessionCatchUp).toBe(true);
+  });
 });
 
 function summoner() {

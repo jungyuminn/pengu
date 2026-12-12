@@ -3,11 +3,17 @@ import type { ChampionStat } from "../domain/champion";
 import type { Grade } from "../domain/grade";
 import { homeMetaAugments, homeMetaChampions } from "../domain/home-meta";
 import { averageKda, formatKda } from "../domain/kda";
-import type { MayhemMatch, MayhemProfile } from "../domain/mayhem";
+import {
+  seasonMayhemMatches,
+  seasonMayhemRecord,
+  type MayhemMatch,
+  type MayhemProfile,
+} from "../domain/mayhem";
 import { pickMvpIndex } from "../domain/match-mvp";
 import { patchNotesLabel } from "../domain/patch-notes";
 import { sampleCountLabel } from "./data-refresh-label";
 import { toHomePlayers, type HomeMatchAssets, type HomeMatchPlayer } from "./home-match-players";
+import type { ProfileMmr } from "./lookup-profile-mmr";
 import { profileIconUrl } from "./profile-icon";
 
 export type { HomeMatchPlayer };
@@ -62,6 +68,7 @@ export interface HomeFeed {
   wins: number;
   winRate: number | null;
   kda: string | null;
+  mmr: ProfileMmr | null;
   matches: HomeMatch[];
 }
 
@@ -78,7 +85,9 @@ export function buildHomeFeed(
   const champions = snapshot?.champions ?? [];
   const augments = snapshot?.augments ?? [];
   const matches = profile?.matches ?? [];
-  const wins = matches.filter((row) => row.win).length;
+  const record = seasonMayhemRecord(profile?.record?.length ? profile.record : matches);
+  const seasonGames = seasonMayhemMatches(matches);
+  const wins = record.filter((row) => row.win).length;
   const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, spellIcons };
 
   return {
@@ -96,10 +105,11 @@ export function buildHomeFeed(
           iconUrl: profileIconUrl(profile.profileIconId),
         }
       : null,
-    games: matches.length,
+    games: record.length,
     wins,
-    winRate: matches.length ? (wins / matches.length) * 100 : null,
-    kda: averageKda(matches),
+    winRate: record.length ? (wins / record.length) * 100 : null,
+    kda: averageKda(seasonGames.length ? seasonGames : matches),
+    mmr: null,
     matches: matches.slice(0, HOME_MATCHES).map((row) => listedMatch(row, profile, champions, augments, assets)),
   };
 }

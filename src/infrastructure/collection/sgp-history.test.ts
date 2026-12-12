@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 import { InvalidSample } from "../../domain/collection-match";
 import {
-  isSgpAuthError, openSgpHistory, sgpMayhemPage, sgpSummaryUrl, SGP_HISTORY_CAP, SGP_HISTORY_PAGE,
+  isSgpAuthError, openSgpHistory, sgpArenaIds, sgpMayhemPage, sgpMayhemRecord, sgpSummaryUrl, SGP_HISTORY_CAP, SGP_HISTORY_PAGE,
   SgpHistory, trySgpPage,
 } from "./sgp-history";
 
-function game(id: number, queueId = 2400) {
-  return { json: { gameId: id, queueId, gameMode: queueId === 2400 ? "KIWI" : "CLASSIC", gameVersion: "16.23.1" } };
+function game(id: number, queueId = 2400, gameMode?: string) {
+  return {
+    json: {
+      gameId: id,
+      queueId,
+      gameMode: gameMode ?? (queueId === 2400 ? "KIWI" : queueId === 1700 ? "CHERRY" : "CLASSIC"),
+      gameVersion: "16.23.1",
+    },
+  };
 }
 
 describe("SGP match list", () => {
@@ -18,6 +25,51 @@ describe("SGP match list", () => {
     expect(page.patches?.[2]).toBe("16.23");
     expect(sgpMayhemPage({ games: rows }, 800).nextPage).toBeNull();
     expect(sgpMayhemPage({ games: rows.slice(0, 10) }, 0).nextPage).toBeNull();
+  });
+
+  it("reads mayhem wins from the session list", () => {
+    const rows = [
+      game(1, 2400),
+      {
+        json: {
+          gameId: 2,
+          queueId: 2400,
+          gameMode: "KIWI",
+          gameVersion: "16.23.1",
+          participants: [{ puuid: "me", stats: { win: true } }],
+        },
+      },
+      {
+        json: {
+          gameId: 3,
+          queueId: 1700,
+          gameMode: "CHERRY",
+          participants: [{ puuid: "me", stats: { win: true } }],
+        },
+      },
+      {
+        json: {
+          gameId: 4,
+          queueId: 2400,
+          gameMode: "KIWI",
+          gameVersion: "16.23.1",
+          participants: [{ puuid: "me", stats: { win: false } }],
+        },
+      },
+    ];
+    expect(sgpMayhemRecord({ games: rows }, "me", 0)).toEqual({
+      gameIds: [1, 2, 4],
+      nextPage: null,
+      results: [
+        { gameId: 2, win: true, patch: "16.23" },
+        { gameId: 4, win: false, patch: "16.23" },
+      ],
+    });
+  });
+
+  it("keeps Arena ids from the same session list", () => {
+    const rows = [game(1, 1700), game(2, 2400), game(3, 450, "CHERRY"), game(4, 1750, "CLASSIC"), game(5, 1740, "")];
+    expect(sgpArenaIds({ games: rows }, 0).gameIds).toEqual([1, 3, 4, 5]);
   });
 
   it("opens only when the client session has an access token", async () => {

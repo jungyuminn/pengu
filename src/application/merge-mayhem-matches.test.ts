@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MayhemMatch } from "../domain/mayhem";
-import { mergeMayhemMatches } from "./merge-mayhem-matches";
+import { mergeMayhemMatches, mergeMayhemRecord } from "./merge-mayhem-matches";
 
 describe("mergeMayhemMatches", () => {
   it("keeps older mayhem games after newer rift games would hide them in LCU", () => {
@@ -17,6 +17,22 @@ describe("mergeMayhemMatches", () => {
     expect(merged).toHaveLength(1);
     expect(merged[0]?.augmentIds).toEqual([11]);
     expect(merged[0]?.win).toBe(false);
+  });
+
+  it("keeps the 1000-game win record by newest id", () => {
+    expect(
+      mergeMayhemRecord(
+        [{ gameId: 1, win: true, patch: "16.11" }],
+        [
+          { gameId: 3, win: false, patch: "16.23" },
+          { gameId: 1, win: false },
+        ],
+        2,
+      ),
+    ).toEqual([
+      { gameId: 3, win: false, patch: "16.23" },
+      { gameId: 1, win: false, patch: "16.11" },
+    ]);
   });
 
   it("caps by most recent", () => {

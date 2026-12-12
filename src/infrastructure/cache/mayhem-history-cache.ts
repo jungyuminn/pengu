@@ -24,7 +24,10 @@ export class FileMayhemHistoryStore implements MayhemHistoryStore {
     try {
       const parsed = JSON.parse(await readFile(this.filePath(puuid), "utf8")) as MayhemProfile;
       if (!parsed?.puuid || !Array.isArray(parsed.matches)) return null;
-      return parsed;
+      return {
+        ...parsed,
+        record: Array.isArray(parsed.record) ? parsed.record : undefined,
+      };
     } catch {
       return null;
     }
