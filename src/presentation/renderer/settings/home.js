@@ -2,6 +2,10 @@ let paintedMeKey = "";
 let selectedMatchId = null;
 
 function paintHome(state) {
+  if (document.documentElement.classList.contains("arena-on") && typeof paintArenaHome === "function") {
+    paintArenaHome(state);
+    return;
+  }
   const pane = document.querySelector("#championDetail");
   const home = state?.home ?? {};
   const first = !pane.querySelector("[data-home-root]");
@@ -29,6 +33,9 @@ function meKey(state) {
     home.account?.iconUrl,
     home.games,
     home.wins,
+    home.mmr?.score,
+    home.mmr?.tier,
+    home.mmr?.games,
     last?.gameId,
     last?.players?.length ?? 0,
     state?.leagueConnected ? 1 : 0,
@@ -40,8 +47,68 @@ function paintMe(state) {
   if (!pane) return;
   const home = state?.home ?? {};
   const connected = Boolean(state?.leagueConnected);
-  pane.innerHTML = `<div class="me" data-me-root>${myMayhemHtml(home, connected)}</div>`;
+  const root = pane.querySelector("[data-me-root]");
+  const account = home.account?.puuid ?? "";
+  if (root && root.dataset.account === account && typeof syncKeyedRows === "function") {
+    patchMeRoot(root, home, connected);
+    highlightMatch();
+    return;
+  }
+  pane.innerHTML = `<div class="me" data-me-root data-account="${escapeHtml(account)}">${myMayhemHtml(home, connected)}</div>`;
   highlightMatch();
+}
+
+function patchMeRoot(root, home, connected) {
+  const copy = root.querySelector(".me-copy");
+  if (copy) {
+    const stats = copy.querySelector(".me-stats");
+    const html = meStatsHtml(home);
+    if (html) {
+      const node = typeof htmlToNode === "function" ? htmlToNode(html) : null;
+      if (node && stats) stats.replaceWith(node);
+      else if (node) copy.appendChild(node);
+    } else stats?.remove();
+  }
+  syncMeStreak(root, home.matches);
+  if (home.games) root.querySelector(".empty")?.remove();
+  if (connected || home.games) root.querySelector(".note")?.remove();
+  if (!home.matches?.length) {
+    root.querySelector(".match-list")?.remove();
+    return;
+  }
+  const list = typeof ensureList === "function" ? ensureList(root, ".match-list", "match-list") : root.querySelector(".match-list");
+  if (!list) return;
+  syncKeyedRows(list, home.matches, matchRow, { stampOf: matchStamp });
+}
+
+function syncMeStreak(root, matches) {
+  const head = root.querySelector(".me-head");
+  if (!head) return;
+  if (!matches?.length) {
+    head.querySelector(".streak")?.remove();
+    return;
+  }
+  const streak =
+    (typeof ensureList === "function" ? ensureList(head, ".streak", "streak") : head.querySelector(".streak"));
+  if (!streak) return;
+  streak.setAttribute("aria-label", "최근 20전");
+  syncKeyedRows(streak, matches.slice(0, 20), streakMark, {
+    selector: ".streak-mark",
+    enterClass: "streak-in",
+    stampOf: (row) => `${row.gameId}:${row.win ? 1 : 0}`,
+  });
+}
+
+function matchStamp(row) {
+  return [
+    row.gameId,
+    row.win ? 1 : 0,
+    row.kills,
+    row.deaths,
+    row.assists,
+    row.mvp ? 1 : 0,
+    row.augments?.length ?? 0,
+  ].join(":");
 }
 
 function highlightMatch(scrollTo = false) {
@@ -136,14 +203,23 @@ function myMayhemHtml(home, connected) {
 }
 
 function meStatsHtml(home) {
-  if (!home.games) return "";
+  const mmr = mmrHtml(home.mmr);
+  if (!home.games && !mmr) return "";
   const rate = home.winRate == null ? "—" : `${Number(home.winRate).toFixed(0)}%`;
   const wins = Number(home.wins) || 0;
   const losses = Math.max(0, Number(home.games) - wins);
-  return `<div class="me-stats">
-    <p class="me-meta">${home.games}전 ${wins}승 ${losses}패</p>
-    <p class="me-meta">승률 ${rate} · KDA ${kdaRatioHtml(home.kda)}</p>
-  </div>`;
+  const record = home.games
+    ? `<p class="me-meta">${home.games}전 ${wins}승 ${losses}패</p>
+    <p class="me-meta">승률 ${rate} · KDA ${kdaRatioHtml(home.kda)}</p>`
+    : "";
+  return `<div class="me-stats">${mmr}${record}</div>`;
+}
+
+function mmrHtml(mmr) {
+  if (!mmr || !Number.isSafeInteger(Number(mmr.score))) return "";
+  const score = Number(mmr.score).toLocaleString("ko-KR");
+  const tier = String(mmr.tier ?? "").trim();
+  return `<p class="me-mmr">MMR ${escapeHtml(score)}${tier ? ` · ${escapeHtml(tier)}` : ""}</p>`;
 }
 
 function kdaToneClass(value) {
@@ -168,7 +244,7 @@ function streakHtml(matches) {
 
 function streakMark(row, index) {
   const win = Boolean(row.win);
-  return `<button type="button" class="streak-mark ${win ? "win" : "loss"}" style="--i:${index}" data-game-id="${row.gameId}" title="${win ? "승리" : "패배"}"><span>${win ? "승" : "패"}</span></button>`;
+  return `<button type="button" class="streak-mark ${win ? "win" : "loss"}" style="--i:${index}" data-game-id="${row.gameId}" data-stamp="${row.gameId}:${win ? 1 : 0}" title="${win ? "승리" : "패배"}"><span>${win ? "승" : "패"}</span></button>`;
 }
 
 function matchRow(row, index) {
@@ -179,7 +255,7 @@ function matchRow(row, index) {
     .join("");
   const win = Boolean(row.win);
   const active = Number(row.gameId) === selectedMatchId ? " active" : "";
-  return `<button type="button" class="match-row ${win ? "win" : "loss"}${row.mvp ? " mvp" : ""}${active}${augs ? " has-augs" : ""}" style="--i:${index}" data-game-id="${row.gameId}">
+  return `<button type="button" class="match-row ${win ? "win" : "loss"}${row.mvp ? " mvp" : ""}${active}${augs ? " has-augs" : ""}" style="--i:${index}" data-game-id="${row.gameId}" data-stamp="${matchStamp(row)}">
     <span class="row-hit">
       <span class="match-bar" aria-hidden="true"></span>
       ${icon(row.championIconUrl, row.championName, true) || `<span class="champ-slot" aria-hidden="true"></span>`}
@@ -217,14 +293,15 @@ function mePaneOpen() {
 function setMePaneOpen(open) {
   document.documentElement.classList.toggle("me-closed", !open);
   const btn = document.querySelector("#meToggle");
-  const body = document.querySelector("#mePaneBody");
   const label = open ? "내 정보 접기" : "내 정보 펼치기";
   if (btn) {
     btn.setAttribute("aria-expanded", String(open));
     btn.setAttribute("aria-label", label);
     btn.title = label;
   }
-  if (body) body.setAttribute("aria-hidden", String(!open));
+  for (const body of document.querySelectorAll(".me-pane-body")) {
+    body.setAttribute("aria-hidden", String(!open));
+  }
   try {
     localStorage.setItem("pengu-me-open", open ? "1" : "0");
   } catch {

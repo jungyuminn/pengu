@@ -180,6 +180,14 @@ html.me-closed button.me-toggle svg {
   line-height: 1.35;
 }
 
+.me-mmr {
+  margin: 0 0 2px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
 .streak {
   display: grid;
   grid-template-columns: repeat(10, 20px);
@@ -331,7 +339,7 @@ html.me-closed button.me-toggle svg {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 0;
   flex: 1;
   min-width: 0;
   min-height: 0;
@@ -354,10 +362,15 @@ button.match-row {
   color: var(--text);
   text-align: left;
   overflow: hidden;
+  margin-bottom: 5px;
   cursor: pointer;
   transition:
     background-color 160ms ease,
     box-shadow 200ms ease;
+}
+
+button.match-row:last-child {
+  margin-bottom: 0;
 }
 
 .match-row > .row-hit {
@@ -484,10 +497,18 @@ button.match-row.win:hover {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
 }
 
+.streak-mark.streak-in {
+  animation: icon-pop 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .match-row,
   .streak-mark > span:not(.press-ripple) {
     transition: none;
+  }
+
+  .streak-mark.streak-in {
+    animation: none;
   }
 
   .streak-mark.is-pressed > span:not(.press-ripple) {
