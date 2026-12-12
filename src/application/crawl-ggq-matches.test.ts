@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "fs/promises";
 import { tmpdir } from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
-import { crawlGqMatches } from "./crawl-ggq-matches";
+import { crawlGqMatches, gqDeepSlots } from "./crawl-ggq-matches";
 import { ingestMatchSample } from "./ingest-match-sample";
 import { GqHttpError, GGQ_PAGE_SIZE } from "../infrastructure/collection/ggq-client";
 import { accountRef, lcuSample } from "../infrastructure/collection/lcu-sample";
@@ -32,6 +32,12 @@ function gqMatch(id: number, accounts: string[], version = "16.23.1") {
 }
 
 describe.skipIf(!sqlite)("GGQ crawl", () => {
+  it("keeps two of eight workers on extra pages", () => {
+    expect(gqDeepSlots(8)).toBe(2);
+    expect(gqDeepSlots(4)).toBe(1);
+    expect(gqDeepSlots(1)).toBe(1);
+  });
+
   it("saves unique Mayhem matches from a listed page", async () => {
     const dir = await mkdtemp(path.join(tmpdir(), "pengu-gq-crawl-"));
     const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));

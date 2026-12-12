@@ -7,6 +7,11 @@ import type { SqliteCollectionStore } from "../infrastructure/collection/sqlite-
 export const GGQ_CONCURRENCY = 8;
 export const GGQ_MAX_CONCURRENCY = 12;
 export const GGQ_MIN_CONCURRENCY = 2;
+export const GGQ_DEEP_SHARE = 0.25;
+
+export function gqDeepSlots(cap: number): number {
+  return Math.max(1, Math.floor(cap * GGQ_DEEP_SHARE));
+}
 
 type GqJob = { puuid: string; page: number; deep: boolean };
 type GqFetched = { job: GqJob; rows?: unknown[]; error?: unknown };
@@ -24,8 +29,9 @@ export async function crawlGqMatches(
   const maxWorkers = Math.max(1, Math.min(options.concurrency ?? GGQ_CONCURRENCY, GGQ_MAX_CONCURRENCY));
   const floor = Math.min(GGQ_MIN_CONCURRENCY, maxWorkers);
   const patch = store.latestPatch();
-  const linked = store.seedLinkedGqHistory();
-  if (linked) console.log(`이미 붙은 사람 ${linked}명의 예전 전적을 엽니다.`);
+  console.log("안 붙은 사람과 겹친 사람을 고릅니다.");
+  const bridges = store.seedGqLinkBridges();
+  if (bridges) console.log(`안 붙은 사람과 겹친 ${bridges}명의 예전 전적을 2페이지부터 엽니다.`);
   if (patch && !gqTakeAlpha()) store.seedGqHotFromPatch(patch);
   store.coolGqParked();
 
@@ -42,7 +48,7 @@ export async function crawlGqMatches(
   };
 
   const takeJob = (): GqJob | null => {
-    const preferDeep = inflightDeep < Math.ceil(cap * 0.75);
+    const preferDeep = inflightDeep < gqDeepSlots(cap);
     if (preferDeep) {
       const deep = store.takeGqDeepJob();
       if (deep) return { ...deep, deep: true };
