@@ -14,9 +14,14 @@ import { resolveOverlay } from "../../application/resolve-overlay";
 import { asThemeMode, windowBackground } from "../../domain/theme";
 import type { OverlayView } from "../../domain/augment";
 import { championTiers } from "../../application/champion-tiers";
+import { buildArenaFeed } from "../../application/arena-feed";
 import { buildHomeFeed, hydrateHomeMatch } from "../../application/home-feed";
 import { matchStatsFit, type MatchFitPlayer } from "../../application/match-stats-fit";
+import { CatchPersonalHistory } from "../../application/catch-personal-history";
+import { personalHistoryMark } from "../../application/personal-history-mark";
 import { playingChampionId } from "../../application/playing-champion";
+import { inActiveMatch, leftActiveMatch } from "../../domain/match-session";
+import { overlayLaneFor, type OverlayLane } from "../../domain/overlay-lane";
 import { DEFAULT_PUBLISHED_STATS_URL } from "../../application/published-stats-url";
 import { createComposition } from "./composition";
 import { emptyOverlay, type UiState } from "./app-state";
@@ -72,14 +77,17 @@ if (!app.requestSingleInstanceLock()) {
 
   const pushState = async (message?: string): Promise<UiState> => {
     if (message !== undefined) lastMessage = message;
-    const [settings, snapshot, session, profile, augmentIcons, augmentTexts] = await Promise.all([
+    const [settings, snapshot, session, profile, arenaProfile, augmentIcons, augmentTexts] = await Promise.all([
       services.settings.read(),
       services.cache.read(),
       services.league.readSession(),
       services.mayhemStore.readActive(),
+      services.arenaStore.readActive(),
       services.augmentIcons.fetch(),
       services.augmentDescriptions.fetch(),
     ]);
+    const feed = buildHomeFeed(snapshot, profile, augmentIcons, augmentTexts);
+    const account = feed.account;
     const state: UiState = {
       settings,
       snapshot,
@@ -87,9 +95,21 @@ if (!app.requestSingleInstanceLock()) {
       leagueConnected: Boolean(session),
       message: lastMessage,
       tiers: championTiers(snapshot?.champions ?? []),
-      home: buildHomeFeed(snapshot, profile, augmentIcons, augmentTexts),
+      home: { ...feed, mmr: services.profileMmr.peek(account) ?? null },
+      arena: buildArenaFeed(
+        arenaProfile,
+        snapshot?.champions ?? [],
+        snapshot?.augments ?? [],
+        augmentIcons,
+        augmentTexts,
+      ),
     };
     settingsWindow.webContents.send("pengu:state", state);
+    if (account && services.profileMmr.needsRefresh(account)) {
+      void services.profileMmr.refresh(account).then((changed) => {
+        if (changed && !settingsWindow.isDestroyed()) void pushState();
+      });
+    }
     return state;
   };
 
@@ -101,10 +121,38 @@ if (!app.requestSingleInstanceLock()) {
     }
   };
 
+  const pullArena = async (forceDeep = false): Promise<void> => {
+    try {
+      await services.syncArena.execute(forceDeep);
+    } catch {
+      return;
+    }
+  };
+
   const refreshMayhem = async (forceDeep = false): Promise<void> => {
-    await pullMayhem(forceDeep);
+    await Promise.all([pullMayhem(forceDeep), pullArena(forceDeep)]);
     await pushState();
   };
+
+  const historyMark = async (): Promise<string> => {
+    const [mayhem, arena] = await Promise.all([
+      services.mayhemStore.readActive(),
+      services.arenaStore.readActive(),
+    ]);
+    return personalHistoryMark(mayhem, arena);
+  };
+
+  let catchLane: OverlayLane = "none";
+  const catchHistory = new CatchPersonalHistory({
+    mark: historyMark,
+    pull: async () => {
+      if (catchLane === "arena") await pullArena(false);
+      else await pullMayhem(false);
+    },
+    onChanged: async () => {
+      await pushState();
+    },
+  });
 
   const showOverlay = (view: OverlayView, enabled: boolean, force = false): Promise<void> =>
     overlay.show(view, enabled, force);
@@ -143,13 +191,13 @@ if (!app.requestSingleInstanceLock()) {
     }
   };
 
-  const runSync = async (_force: boolean, deepMayhem = false): Promise<UiState> => {
+  const runSync = async (deepMayhem = false): Promise<UiState> => {
     say(localStatsLabel());
     const published = services.publishLocal.execute().then(async () => {
       services.overlayCycle.forgetBuilds();
       return services.cache.read();
     });
-    const history = pullMayhem(deepMayhem);
+    const history = Promise.all([pullMayhem(deepMayhem), pullArena(deepMayhem)]);
     const [snapshot] = await Promise.all([published, history]);
     if (!snapshot || snapshot.source !== "local") {
       return pushState("로컬 수집 통계를 적용하지 못했습니다.");
@@ -158,10 +206,10 @@ if (!app.requestSingleInstanceLock()) {
   };
 
   let syncGate = Promise.resolve();
-  const requestSync = (force: boolean, deepMayhem = false): Promise<UiState> => {
+  const requestSync = (deepMayhem = false): Promise<UiState> => {
     const started = syncGate.then(async () => {
       try {
-        return await runSync(force, deepMayhem);
+        return await runSync(deepMayhem);
       } catch (error) {
         return pushState(error instanceof Error ? error.message : "통계 동기화에 실패했습니다.");
       }
@@ -171,7 +219,6 @@ if (!app.requestSingleInstanceLock()) {
   };
 
   ipcMain.handle("pengu:get-state", () => pushState());
-  ipcMain.handle("pengu:sync", () => requestSync(true));
   ipcMain.handle("pengu:toggle-overlay", async (_event, overlayEnabled: boolean) => {
     const current = await services.settings.read();
     await services.settings.write({ ...current, overlayEnabled });
@@ -269,7 +316,7 @@ if (!app.requestSingleInstanceLock()) {
     lastMessage = "Ctrl+Shift+P 단축키를 등록하지 못했습니다.";
   }
 
-  const bootSync = requestSync(false);
+  const bootSync = requestSync();
   await settingsReady;
   await pushState();
   await revealMainWindow(splash, settingsWindow, startedAt);
@@ -278,6 +325,8 @@ if (!app.requestSingleInstanceLock()) {
 
   let homeTicks = 0;
   let tickBusy = false;
+  let lastPhase: string | null | undefined;
+  let lastPlayLane: OverlayLane = "none";
   void pushPlayingChampion();
   overlayTimer = setInterval(() => {
     if (tickBusy) return;
@@ -287,10 +336,18 @@ if (!app.requestSingleInstanceLock()) {
         await tick();
         homeTicks += 1;
         if (homeTicks % 3 === 1) await pushPlayingChampion();
-        if (homeTicks % 250 !== 0) return;
         const session = await services.league.readSession();
-        if (session?.phase === "InProgress" || session?.phase === "GameStart") return;
-        await refreshMayhem(false);
+        const phase = session?.phase ?? "None";
+        if (inActiveMatch(phase)) {
+          catchHistory.cancel();
+          lastPlayLane = overlayLaneFor(session?.queueId, session?.gameMode);
+        } else if (leftActiveMatch(lastPhase, phase) && lastPlayLane !== "none") {
+          catchLane = lastPlayLane;
+          void catchHistory.arm();
+        }
+        lastPhase = phase;
+        if (homeTicks % 250 !== 0 || inActiveMatch(phase) || catchHistory.running) return;
+        void refreshMayhem(false);
       } finally {
         tickBusy = false;
       }

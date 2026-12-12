@@ -1,4 +1,5 @@
 import type { OverlayView, StatsSnapshot } from "../../domain/augment";
+import type { ArenaFeed } from "../../application/arena-feed";
 import type { ChampionTierGroup } from "../../application/champion-tiers";
 import type { HomeFeed } from "../../application/home-feed";
 import type { AppSettings } from "../../application/ports";
@@ -11,6 +12,7 @@ export interface UiState {
   message: string;
   tiers: ChampionTierGroup[];
   home: HomeFeed;
+  arena: ArenaFeed;
 }
 
 export function emptyOverlay(): OverlayView {

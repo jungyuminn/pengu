@@ -176,6 +176,10 @@ function paintHomeIfChanged(state) {
 }
 
 function homeKey(state) {
+  if (document.documentElement.classList.contains("arena-on")) {
+    const arena = state?.arena ?? {};
+    return ["arena", arena.totalWins, arena.ownedChampions, arena.champions?.length].join("|");
+  }
   const home = state?.home ?? {};
   return [state?.snapshot?.syncedAt, home.patch, home.patchLabel, home.sampleGames, home.metaChampions?.[0]?.id, home.metaAugments?.[0]?.id].join("|");
 }
