@@ -62,6 +62,12 @@ export function coolGqParked(db: DatabaseSync): number {
   return Number(db.prepare("UPDATE ggq_queue SET hot=0 WHERE done=0 AND seq=0 AND hot=1").run().changes);
 }
 
+/** Extra-page linking jobs — leave the live current-patch queue. */
+export function parkGqDeepJobs(db: DatabaseSync): number {
+  ensureGqQueue(db);
+  return Number(db.prepare("UPDATE ggq_queue SET done=1, deep=0 WHERE deep=1").run().changes);
+}
+
 /** Newest current-patch game only — used when the hot queue is empty. */
 export function seedGqHotFromPatch(db: DatabaseSync, patch: string): void {
   if (!patch) return;

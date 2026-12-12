@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { ingestMatchSample } from "../../application/ingest-match-sample";
 import { ggqSample } from "./ggq-sample";
-import { accountRef } from "./lcu-sample";
+import { accountRef, lcuSample } from "./lcu-sample";
 import { SqliteCollectionStore } from "./sqlite-store";
 
 const sqlite = process.getBuiltinModule?.("node:sqlite") as typeof import("node:sqlite") | undefined;
@@ -58,6 +59,39 @@ describe.skipIf(!sqlite)("GGQ queue", () => {
       expect(store.takeGqJob()).toEqual({ puuid: "b-puuid", page: 1 });
       store.releaseGqClaims();
       expect(store.takeGqJob()).toEqual({ puuid: "b-puuid", page: 1 });
+    } finally {
+      store.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("parks extra-page jobs without touching the live queue", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "pengu-ggq-park-deep-"));
+    const store = new SqliteCollectionStore(path.join(dir, "data.sqlite"));
+    try {
+      store.start("chain", "", accountRef("seed"));
+      const older = lcuSample({
+        platformId: "KR", queueId: 2400, gameMode: "KIWI", gameId: 10, gameVersion: "16.22.1",
+        participants: Array.from({ length: 10 }, (_, i) => ({
+          participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: i + 1,
+          stats: { win: i < 5, playerAugment1: 0 },
+        })),
+        participantIdentities: Array.from({ length: 10 }, (_, i) => ({
+          participantId: i + 1,
+          player: { puuid: `lcu-${i}`, gameName: `N${i}`, tagLine: "KR1" },
+        })),
+      }).sample;
+      expect(ingestMatchSample(store, older)).toBe("added");
+      expect(ingestMatchSample(store, {
+        ...older,
+        players: older.players.map((player, i) => ({ ...player, account: accountRef(`ggq-${i}`) })),
+      })).toBe("duplicate");
+      store.seedGqHot(["live-now"]);
+      store.seedGq(["ggq-0"]);
+      expect(store.seedLinkedGqHistory()).toBe(1);
+      expect(store.parkGqDeepJobs()).toBe(1);
+      expect(store.takeGqDeepJob()).toBeNull();
+      expect(store.takeGqJob()).toEqual({ puuid: "live-now", page: 1 });
     } finally {
       store.close();
       rmSync(dir, { recursive: true, force: true });

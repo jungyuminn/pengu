@@ -1,6 +1,7 @@
 import { comparePatches, versionPatch } from "../../domain/collection-match";
 
 export const GGQ_PAGE_SIZE = 100;
+export const GGQ_LINK_START_PAGE = 2;
 export const GGQ_LINK_MAX_PAGE = 3;
 export const GGQ_KR_ORIGIN = "https://an2.lol.api.ggq.gg";
 export const GGQ_FETCH_TIMEOUT_MS = 8000;

@@ -16,9 +16,10 @@ import { readBuildOutcomes, syncBuildOutcomes } from "./sqlite-build-outcomes";
 import { ggqSample } from "./ggq-sample";
 import {
   completeGqJob, coolGqParked, ensureGqQueue, gqTakeAlpha, hasGqPending,
-  listPeerPuuids, releaseGqClaims, releaseGqJob, seedGqHot,
+  listPeerPuuids, parkGqDeepJobs, releaseGqClaims, releaseGqJob, seedGqHot,
   seedGqHotFromPatch as fillGqHotFromPatch, seedGqQueue, takeGqDeepJob, takeGqJob,
 } from "./sqlite-ggq";
+import { seedGqLinkBridges } from "./ggq-link-bridges";
 import { seedLinkedGqHistory } from "./ggq-link-history";
 
 export interface CollectionRun {
@@ -120,8 +121,16 @@ export class SqliteCollectionStore extends SqliteCollectionConnection implements
     return this.transaction(() => coolGqParked(this.db));
   }
 
+  parkGqDeepJobs(): number {
+    return this.transaction(() => parkGqDeepJobs(this.db));
+  }
+
   seedLinkedGqHistory(): number {
     return seedLinkedGqHistory(this.db);
+  }
+
+  seedGqLinkBridges(): number {
+    return seedGqLinkBridges(this.db);
   }
 
   takeGqJob(): { puuid: string; page: number } | null {
