@@ -6,6 +6,7 @@ export interface NamedIcon {
   name: string;
   iconUrl: string | null;
   description?: string | null;
+  gold?: number | null;
 }
 
 export interface ChampionSkill extends NamedIcon {

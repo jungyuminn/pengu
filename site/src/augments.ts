@@ -21,7 +21,7 @@ export function augmentChip(row: SiteAugment, texts: Map<number, string> = new M
     ? `<img src="${escapeHtml(row.iconUrl)}" alt="" width="40" height="40" loading="lazy" />`
     : "";
   const description = lookupText(augmentNumericId(row), null, texts);
-  return `<div class="grade-chip"${tipAttrs(rawName, description, "augment")}>
+  return `<div class="grade-chip"${tipAttrs(rawName, description, "augment", { icon: row.iconUrl })}>
     ${icon}
     <span class="name">${name}</span>
   </div>`;

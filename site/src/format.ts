@@ -122,6 +122,7 @@ export function tipAttrs(
   title: string | null | undefined,
   body: string | null | undefined,
   kind?: "item" | "augment",
+  extra?: { gold?: number | null; icon?: string | null },
 ): string {
   const name = title?.trim() ?? "";
   const text = body?.trim() ?? "";
@@ -129,6 +130,11 @@ export function tipAttrs(
   const parts: string[] = [];
   if (kind) parts.push(`data-tip-kind="${kind}"`);
   if (name) parts.push(`data-tip-title="${escapeHtml(name)}"`);
+  const gold = extra?.gold;
+  if (kind === "item" && gold != null && Number.isFinite(gold) && gold > 0) {
+    parts.push(`data-tip-gold="${Math.round(gold)}"`);
+  }
+  if (extra?.icon) parts.push(`data-tip-icon="${escapeHtml(extra.icon)}"`);
   parts.push(tipAttr(text || name).trim());
   return ` ${parts.join(" ")}`;
 }

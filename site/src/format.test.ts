@@ -56,11 +56,17 @@ describe("tipAttrs", () => {
     expect(tipAttrs("악의", "주문력이 증가합니다.", "item")).toBe(
       ' data-tip-kind="item" data-tip-title="악의" data-tip="주문력이 증가합니다."',
     );
+    expect(tipAttrs("사신의 대가", "파종", "item", { gold: 2750, icon: "https://example/6333.png" })).toBe(
+      ' data-tip-kind="item" data-tip-title="사신의 대가" data-tip-gold="2750" data-tip-icon="https://example/6333.png" data-tip="파종"',
+    );
   });
 
   it("keeps a name-only hover", () => {
     expect(tipAttrs("기본으로 돌아가기", "", "augment")).toBe(
       ' data-tip-kind="augment" data-tip-title="기본으로 돌아가기" data-tip="기본으로 돌아가기"',
+    );
+    expect(tipAttrs("기본으로 돌아가기", "궁극기를 쓸 수 없습니다.", "augment", { icon: "https://example/a.png" })).toBe(
+      ' data-tip-kind="augment" data-tip-title="기본으로 돌아가기" data-tip-icon="https://example/a.png" data-tip="궁극기를 쓸 수 없습니다."',
     );
   });
 });

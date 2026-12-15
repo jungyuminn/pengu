@@ -17,7 +17,7 @@ const detail: SiteDetail = {
       rarity: "gold",
       pickRate: 1,
       winRate: 55,
-      iconUrl: null,
+      iconUrl: "https://cdn.communitydragon.org/latest/champion/Annie/ability-icon/r",
     },
   ],
   coreItems: [{ id: 3118, name: "", iconUrl: null }],
@@ -32,15 +32,19 @@ describe("championDetail", () => {
       items: {
         names: new Map([[3118, "악의"]]),
         texts: new Map([[3118, "주문력이 증가합니다."]]),
+        golds: new Map([[3118, 2700]]),
       },
       augments: new Map([[1004, "궁극기를 사용할 수 없습니다."]]),
     });
     expect(html).toContain('data-tip-kind="item"');
     expect(html).toContain('data-tip-title="악의"');
     expect(html).toContain('data-tip="주문력이 증가합니다."');
+    expect(html).toContain('data-tip-gold="2700"');
+    expect(html).toContain('data-tip-icon="https://ddragon.leagueoflegends.com/cdn/16.23.1/img/item/3118.png"');
     expect(html).toContain('data-tip-kind="augment"');
     expect(html).toContain('data-tip-title="기본으로 돌아가기"');
     expect(html).toContain('data-tip="궁극기를 사용할 수 없습니다."');
+    expect(html).toContain('data-tip-icon="https://cdn.communitydragon.org/16.23.1/champion/Annie/ability-icon/r"');
   });
 
   it("renders the idle select image when no champion is open", () => {
@@ -59,6 +63,7 @@ describe("championDetail", () => {
       items: {
         names: new Map([[3115, "내셔의 이빨"], [3089, "라바돈의 죽음모자"]]),
         texts: new Map(),
+        golds: new Map(),
       },
     });
     expect(html).not.toContain("구매 순서 아님");
@@ -77,6 +82,7 @@ describe("championDetail", () => {
       items: {
         names: new Map([[3115, "내셔의 이빨"], [6672, "크라켄 학살자"]]),
         texts: new Map(),
+        golds: new Map(),
       },
     });
     expect(html).toContain("내셔의 이빨");

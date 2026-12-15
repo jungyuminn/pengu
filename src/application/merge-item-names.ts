@@ -9,6 +9,7 @@ export function emptyGearNames(): GearNameIndex {
     itemById: new Map(),
     itemByName: new Map(),
     itemTextById: new Map(),
+    itemGoldById: new Map(),
     spellById: new Map(),
     spellByName: new Map(),
   };
@@ -25,9 +26,9 @@ export function mergeItemNames(detail: ChampionDetail, names: GearNameIndex | nu
   }
   return {
     ...detail,
-    coreItems: withoutBoots(detail.coreItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById))),
+    coreItems: withoutBoots(detail.coreItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById, names.itemGoldById))),
     itemBuilds: namedBuilds(detail, names),
-    startingItems: detail.startingItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById)),
+    startingItems: detail.startingItems.map((item) => translate(item, names.itemById, names.itemByName, names.itemTextById, names.itemGoldById)),
     summoners: orderSummonerSpells(
       detail.summoners.map((item) => translate(item, names.spellById, names.spellByName)),
     ),
@@ -37,7 +38,7 @@ export function mergeItemNames(detail: ChampionDetail, names: GearNameIndex | nu
 function namedBuilds(detail: ChampionDetail, names: GearNameIndex | null) {
   return (detail.itemBuilds ?? []).map((build) => {
     const groups = mapBuildItems(build, items => withoutBoots(names
-      ? items.map(item => translate(item, names.itemById, names.itemByName, names.itemTextById))
+      ? items.map(item => translate(item, names.itemById, names.itemByName, names.itemTextById, names.itemGoldById))
       : items));
     return { ...build, ...groups, id: groups.items.find(item => item.id === build.id)?.id ?? groups.items[0]?.id ?? build.id };
   });
@@ -48,16 +49,19 @@ function translate(
   byId: Map<number, string>,
   byName: Map<string, string>,
   texts?: Map<number, string>,
+  golds?: Map<number, number>,
 ): NamedIcon {
   const named = (item.id != null ? byId.get(item.id) : undefined) || byName.get(item.name);
   const name = named || item.name;
   const id = item.id ?? idForName(byId, name);
   const description = (id != null ? texts?.get(id) : undefined) || item.description || null;
+  const gold = (id != null ? golds?.get(id) : undefined) ?? item.gold ?? null;
   return {
     ...item,
     id,
     name,
     description,
+    ...(gold != null && gold > 0 ? { gold } : {}),
   };
 }
 

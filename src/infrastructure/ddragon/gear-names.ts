@@ -12,6 +12,7 @@ interface DDragonFile {
       plaintext?: string;
       description?: string;
       stats?: Record<string, number>;
+      gold?: { total?: number };
     }
   >;
 }
@@ -43,10 +44,14 @@ async function loadGearNames(): Promise<GearNameIndex> {
   };
 }
 
-function indexItems(ko: DDragonFile, zh: DDragonFile): Pick<GearNameIndex, "itemById" | "itemByName" | "itemTextById"> {
+function indexItems(
+  ko: DDragonFile,
+  zh: DDragonFile,
+): Pick<GearNameIndex, "itemById" | "itemByName" | "itemTextById" | "itemGoldById"> {
   const itemById = new Map<number, string>();
   const itemByName = new Map<string, string>();
   const itemTextById = new Map<number, string>();
+  const itemGoldById = new Map<number, number>();
   for (const [id, row] of Object.entries(ko.data ?? {})) {
     const numericId = Number(id);
     const korean = row.name?.trim();
@@ -55,10 +60,12 @@ function indexItems(ko: DDragonFile, zh: DDragonFile): Pick<GearNameIndex, "item
     itemByName.set(korean, korean);
     const blurb = formatItemText(row);
     if (blurb) itemTextById.set(numericId, blurb);
+    const gold = Number(row.gold?.total);
+    if (Number.isFinite(gold) && gold > 0) itemGoldById.set(numericId, gold);
     const chinese = zh.data?.[id]?.name?.trim();
     if (chinese) itemByName.set(chinese, korean);
   }
-  return { itemById, itemByName, itemTextById };
+  return { itemById, itemByName, itemTextById, itemGoldById };
 }
 
 function indexSpells(ko: DDragonFile, zh: DDragonFile): Pick<GearNameIndex, "spellById" | "spellByName"> {

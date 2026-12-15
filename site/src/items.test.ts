@@ -20,7 +20,7 @@ describe("itemTip", () => {
     expect(
       itemTip(
         { id: 3118, name: "" },
-        { names: new Map([[3118, "악의"]]), texts: new Map([[3118, "주문력이 증가합니다."]]) },
+        { names: new Map([[3118, "악의"]]), texts: new Map([[3118, "주문력이 증가합니다."]]), golds: new Map() },
       ),
     ).toBe("악의\n주문력이 증가합니다.");
   });

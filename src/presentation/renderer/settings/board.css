@@ -276,8 +276,6 @@ html.me-closed .board {
   width: 64px;
   height: 64px;
   flex-shrink: 0;
-  overflow: hidden;
-  border-radius: 12px;
 }
 
 .hero-icon {
@@ -479,10 +477,6 @@ html.me-closed .board {
   height: 40px;
 }
 
-.build-item:hover {
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
 .icons {
   display: flex;
   flex-wrap: wrap;
@@ -594,6 +588,91 @@ html.me-closed .board {
     opacity 140ms ease,
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
     visibility 0s 180ms;
+}
+
+.aug-tip[data-kind="item"] {
+  min-width: 240px;
+  max-width: 320px;
+  padding: 10px 12px;
+  white-space: normal;
+}
+
+.aug-tip[data-kind="item"] strong,
+.aug-tip[data-kind="augment"] strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.aug-tip[data-kind="augment"] {
+  min-width: 220px;
+  max-width: 320px;
+  padding: 10px 12px;
+  white-space: normal;
+}
+
+.aug-tip[data-kind="augment"] .item-tip-head {
+  margin-bottom: 6px;
+}
+
+.aug-tip[data-kind="augment"] strong {
+  font-weight: 800;
+}
+
+.item-tip-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.item-tip-head img {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 6px;
+  background: var(--icon-well);
+}
+
+.item-tip-meta {
+  min-width: 0;
+}
+
+.item-tip-gold {
+  display: block;
+  margin-top: 2px;
+  color: #c8aa6e;
+  font-size: 12px;
+  font-style: normal;
+  font-weight: 700;
+}
+
+.item-tip-stats {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.item-tip-passive + .item-tip-passive {
+  margin-top: 8px;
+}
+
+.item-tip-passive b {
+  display: block;
+  margin-bottom: 2px;
+  color: #c8aa6e;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.item-tip-passive span {
+  display: block;
+  font-weight: 400;
+  white-space: pre-wrap;
 }
 
 .aug-tip.open {

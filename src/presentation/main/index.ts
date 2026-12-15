@@ -259,6 +259,7 @@ if (!app.requestSingleInstanceLock()) {
       spellIcons,
       gear.itemById,
       gear.itemTextById,
+      gear.itemGoldById,
     );
   });
   ipcMain.handle("pengu:match-fits", async (_event, players: MatchFitPlayer[]) => {

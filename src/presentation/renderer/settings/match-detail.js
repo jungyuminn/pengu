@@ -199,8 +199,7 @@ function itemSlot(item, fit, hits) {
   if (!item?.id) return `<span class="item-slot"></span>`;
   const skip = new Set(fit?.ignoreItemIds ?? []);
   const kind = !fit ? "" : hits.has(item.id) ? " hit" : skip.has(item.id) ? "" : " miss";
-  const text = [item.name, item.description].filter(Boolean).join("\n");
-  return `<span class="item-slot${kind}"${tipAttr(text)}>${icon(item.iconUrl, item.name || "")}</span>`;
+  return `<span class="item-slot${kind}"${namedHoverAttrs("item", item)}>${icon(item.iconUrl, item.name || "")}</span>`;
 }
 
 function matchClock(seconds) {

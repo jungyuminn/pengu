@@ -73,7 +73,9 @@ function coreItems(detail: SiteDetail, patch: string, items: ItemCatalog, curren
   const cards = (group: SiteNamedIcon[]) => group.map((item) => {
     const name = itemLabel(item, items.names);
     const description = (item.id != null ? items.texts.get(item.id) : undefined) || item.description || "";
-    return `<div class="build-item"${tipAttrs(name, description, "item")}>${img(itemSrc(item, patch, current), name, 40)}</div>`;
+    const src = itemSrc(item, patch, current);
+    const gold = item.id != null ? items.golds?.get(item.id) : undefined;
+    return `<div class="build-item"${tipAttrs(name, description, "item", { gold, icon: src })}>${img(src, name, 40)}</div>`;
   }).join("");
   const list = rows.map((build) => {
     const title = shownBuildLabel(build.label) || (many
@@ -100,8 +102,9 @@ function augmentRow(
   const description = lookupText(augmentNumericId(row), row.description, texts);
   const id = augmentNumericId(row);
   const name = (id != null ? names.get(id) : undefined) || row.name;
-  return `<div class="aug-row"${tipAttrs(name, description, "augment")}>
-    ${img(remoteIcon(row.iconUrl, patch, current), name, 32)}
+  const src = remoteIcon(row.iconUrl, patch, current);
+  return `<div class="aug-row"${tipAttrs(name, description, "augment", { icon: src })}>
+    ${img(src, name, 32)}
     <span class="name">${escapeHtml(name)}</span>
     <span class="rates"><span>${t("detail.win")} ${pct(row.winRate)}</span><span>${t("detail.pick")} ${pct(row.pickRate, 2)}</span></span>
     ${gradeMark(row.grade)}

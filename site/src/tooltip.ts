@@ -1,3 +1,6 @@
+import { t } from "./copy.js";
+import { splitItemTipBody } from "./item-text.js";
+
 const tip = document.createElement("div");
 tip.className = "aug-tip";
 document.body.append(tip);
@@ -26,7 +29,7 @@ function onOver(event: PointerEvent): void {
   if (!title && !text) return;
   window.clearTimeout(hideTimer);
   activeHost = host;
-  fillTip(title, text, host.getAttribute("data-tip-kind"));
+  fillTip(host, title, text, host.getAttribute("data-tip-kind"));
   placeTip(event);
   if (tip.classList.contains("open")) return;
   if (prefersReducedMotion()) {
@@ -49,10 +52,18 @@ function onOut(event: PointerEvent): void {
   hideTip();
 }
 
-function fillTip(title: string | null, text: string | null, kind: string | null): void {
+function fillTip(host: HTMLElement, title: string | null, text: string | null, kind: string | null): void {
   tip.replaceChildren();
   if (kind) tip.dataset.kind = kind;
   else delete tip.dataset.kind;
+  if (kind === "item") {
+    fillItemTip(host, title, text);
+    return;
+  }
+  if (kind === "augment") {
+    fillAugmentTip(host, title, text);
+    return;
+  }
   if (title) {
     const name = document.createElement("strong");
     name.textContent = title;
@@ -63,6 +74,76 @@ function fillTip(title: string | null, text: string | null, kind: string | null)
     body.textContent = text;
     tip.append(body);
   }
+}
+
+function fillAugmentTip(host: HTMLElement, title: string | null, text: string | null): void {
+  appendTipHead(host, title);
+  if (text && text !== title) {
+    const body = document.createElement("span");
+    body.textContent = text;
+    tip.append(body);
+  }
+}
+
+function fillItemTip(host: HTMLElement, title: string | null, text: string | null): void {
+  const gold = Number(host.getAttribute("data-tip-gold"));
+  const goldText =
+    Number.isFinite(gold) && gold > 0 ? t("item.gold", { n: Math.round(gold).toLocaleString("en-US") }) : "";
+  appendTipHead(host, title, goldText);
+
+  const parsed = splitItemTipBody(text && text !== title ? text : "");
+  if (parsed.stats.length) {
+    const list = document.createElement("ul");
+    list.className = "item-tip-stats";
+    for (const line of parsed.stats) {
+      const item = document.createElement("li");
+      item.textContent = line;
+      list.append(item);
+    }
+    tip.append(list);
+  }
+  for (const section of parsed.sections) {
+    const wrap = document.createElement("div");
+    wrap.className = "item-tip-passive";
+    if (section.heading) {
+      const heading = document.createElement("b");
+      heading.textContent = section.heading;
+      wrap.append(heading);
+    }
+    if (section.body) {
+      const body = document.createElement("span");
+      body.textContent = section.body;
+      wrap.append(body);
+    }
+    tip.append(wrap);
+  }
+}
+
+function appendTipHead(host: HTMLElement, title: string | null, goldText = ""): void {
+  const head = document.createElement("div");
+  head.className = "item-tip-head";
+  const src = host.getAttribute("data-tip-icon") || host.querySelector("img")?.getAttribute("src");
+  if (src) {
+    const img = document.createElement("img");
+    img.src = src;
+    img.alt = "";
+    head.append(img);
+  }
+  const meta = document.createElement("div");
+  meta.className = "item-tip-meta";
+  if (title) {
+    const name = document.createElement("strong");
+    name.textContent = title;
+    meta.append(name);
+  }
+  if (goldText) {
+    const cost = document.createElement("em");
+    cost.className = "item-tip-gold";
+    cost.textContent = goldText;
+    meta.append(cost);
+  }
+  if (meta.childNodes.length) head.append(meta);
+  if (head.childNodes.length) tip.append(head);
 }
 
 function hideTip(): void {
