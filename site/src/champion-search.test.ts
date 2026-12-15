@@ -21,4 +21,15 @@ describe("champion search clusters", () => {
     expect(matchesChampionSearch(morgana, "ㄺ")).toBe(true);
     expect(matchesChampionSearch(garen, "ㄳ")).toBe(false);
   });
+
+  it("matches 영타 초성 and community shorts", () => {
+    const vayne = search("베인", "Vayne", "Vayne", 67);
+    const blitz = search("블리츠크랭크", "Blitzcrank", "Blitzcrank", 53);
+    const gragas = search("그라가스", "Gragas", "Gragas", 79);
+    expect(matchesChampionSearch(vayne, "qd")).toBe(true);
+    expect(matchesChampionSearch(blitz, "블츠")).toBe(true);
+    expect(matchesChampionSearch(blitz, "블크")).toBe(true);
+    expect(matchesChampionSearch(gragas, "글가")).toBe(true);
+    expect(matchesChampionSearch(vayne, "블크")).toBe(false);
+  });
 });

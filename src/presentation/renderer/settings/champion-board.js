@@ -60,7 +60,7 @@ function listKey(tiers) {
 let listSwapSeq = 0;
 
 function renderList(fromSearch) {
-  const query = normalize(search.value);
+  const query = search.value;
   const existing = tierList.querySelectorAll(".champ-row");
   if (fromSearch && existing.length) {
     filterRows(query);
@@ -118,12 +118,27 @@ function championMatches(item, query) {
 }
 
 function matchesSearch(searchText, query) {
-  const needle = normalize(query);
-  if (!needle) return true;
+  const needles = searchNeedles(query);
+  if (!needles.length) return true;
   const tokens = String(searchText ?? "")
     .split("|")
     .map((token) => normalize(token))
     .filter(Boolean);
+  return needles.some((needle) => matchTokens(tokens, needle));
+}
+
+function searchNeedles(query) {
+  const found = new Set();
+  const primary = normalize(query);
+  if (primary) found.add(primary);
+  const hangul = typeof qwertyToHangul === "function" ? qwertyToHangul(query) : "";
+  if (hangul) found.add(normalize(hangul));
+  const cho = typeof qwertyChoseong === "function" ? qwertyChoseong(query) : "";
+  if (cho) found.add(normalize(cho));
+  return [...found];
+}
+
+function matchTokens(tokens, needle) {
   if (isChoseongOnly(needle)) {
     return tokens.some((token) => isChoseongOnly(token) && token.includes(needle));
   }
@@ -450,7 +465,7 @@ function compareAugmentRows(left, right) {
 }
 
 function augmentRow(row) {
-  return `<div class="aug-row"${tipAttr(row.description)}>
+  return `<div class="aug-row"${namedHoverAttrs("augment", row)}>
     ${icon(row.iconUrl, row.name)}
     <span class="name">${escapeHtml(row.name)}</span>
     <span class="rates"><span>승률 ${pct(row.winRate)}</span><span>픽률 ${pct(row.pickRate, 2)}</span></span>
@@ -466,13 +481,11 @@ function wrTone(value) {
 }
 
 function buildIcon(item) {
-  const text = [item.name, item.description].filter(Boolean).join("\n");
-  return `<div class="build-item"${tipAttr(text)}>${icon(item.iconUrl, item.name)}</div>`;
+  return `<div class="build-item"${namedHoverAttrs("item", item)}>${icon(item.iconUrl, item.name)}</div>`;
 }
 
 function iconCard(item) {
-  const text = [item.name, item.description].filter(Boolean).join("\n");
-  return `<div class="icon-card"${tipAttr(text)}>${icon(item.iconUrl, item.name)}<span>${escapeHtml(item.name)}</span></div>`;
+  return `<div class="icon-card"${namedHoverAttrs("item", item)}>${icon(item.iconUrl, item.name)}<span>${escapeHtml(item.name)}</span></div>`;
 }
 
 function pickSample(detail) {
@@ -575,6 +588,25 @@ function normalize(value) {
 function tipAttr(text) {
   if (!text) return "";
   return ` data-tip="${escapeHtml(text).replace(/\n/g, "&#10;")}"`;
+}
+
+function itemHoverAttrs(item) {
+  return namedHoverAttrs("item", item);
+}
+
+function namedHoverAttrs(kind, item) {
+  const name = String(item?.name ?? "").trim();
+  const description = String(item?.description ?? "").trim();
+  if (!name && !description) return "";
+  const parts = [`data-tip-kind="${kind}"`];
+  if (name) parts.push(`data-tip-title="${escapeHtml(name)}"`);
+  if (kind === "item") {
+    const gold = Number(item?.gold);
+    if (Number.isFinite(gold) && gold > 0) parts.push(`data-tip-gold="${Math.round(gold)}"`);
+  }
+  if (item?.iconUrl) parts.push(`data-tip-icon="${escapeHtml(item.iconUrl)}"`);
+  parts.push(tipAttr(description || name).trim());
+  return ` ${parts.join(" ")}`;
 }
 
 function escapeHtml(value) {

@@ -1,4 +1,5 @@
 import { CHAMPION_NICKNAMES } from "./champion-nicknames";
+import { qwertyChoseong, qwertyToHangul } from "./qwerty-hangul";
 import { choseong, normalizeName } from "./text";
 
 export function championSearchText(champion: {
@@ -21,8 +22,23 @@ export function championSearchText(champion: {
 }
 
 export function matchesChampionSearch(searchText: string, query: string): boolean {
-  const needle = normalizeName(query);
-  if (!needle) return true;
+  const needles = searchNeedles(query);
+  if (!needles.length) return true;
+  return needles.some((needle) => matchesNeedle(searchText, needle));
+}
+
+function searchNeedles(query: string): string[] {
+  const found = new Set<string>();
+  const primary = normalizeName(query);
+  if (primary) found.add(primary);
+  const hangul = qwertyToHangul(query);
+  if (hangul) found.add(normalizeName(hangul));
+  const cho = qwertyChoseong(query);
+  if (cho) found.add(normalizeName(cho));
+  return [...found];
+}
+
+function matchesNeedle(searchText: string, needle: string): boolean {
   const tokens = searchText.split("|");
   if (isChoseongOnly(needle)) {
     return tokens.some((token) => isChoseongOnly(token) && token.includes(needle));

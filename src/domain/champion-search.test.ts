@@ -81,5 +81,28 @@ describe("champion search", () => {
     expect(matchesChampionSearch(thresh, "ㅅㅅ")).toBe(true);
     expect(matchesChampionSearch(garen, "ㄳ")).toBe(false);
   });
+
+  it("matches 영타 초성 and community shorts", () => {
+    const vayne = championSearchText({
+      id: 67,
+      key: "Vayne",
+      names: { ko: "베인", en: "Vayne" },
+    });
+    const blitz = championSearchText({
+      id: 53,
+      key: "Blitzcrank",
+      names: { ko: "블리츠크랭크", en: "Blitzcrank" },
+    });
+    const gragas = championSearchText({
+      id: 79,
+      key: "Gragas",
+      names: { ko: "그라가스", en: "Gragas" },
+    });
+    expect(matchesChampionSearch(vayne, "qd")).toBe(true);
+    expect(matchesChampionSearch(blitz, "블츠")).toBe(true);
+    expect(matchesChampionSearch(blitz, "블크")).toBe(true);
+    expect(matchesChampionSearch(gragas, "글가")).toBe(true);
+    expect(matchesChampionSearch(vayne, "블크")).toBe(false);
+  });
 });
 

@@ -10,6 +10,7 @@ const files = [
   ["src/presentation/renderer/settings/home.css", "dist/presentation/renderer/settings/home.css"],
   ["src/presentation/renderer/settings/arena.css", "dist/presentation/renderer/settings/arena.css"],
   ["src/presentation/renderer/settings/arena.js", "dist/presentation/renderer/settings/arena.js"],
+  ["src/presentation/renderer/settings/qwerty-hangul.js", "dist/presentation/renderer/settings/qwerty-hangul.js"],
   ["src/presentation/renderer/settings/champion-board.js", "dist/presentation/renderer/settings/champion-board.js"],
   ["src/presentation/renderer/settings/home.js", "dist/presentation/renderer/settings/home.js"],
   ["src/presentation/renderer/settings/match-list.js", "dist/presentation/renderer/settings/match-list.js"],
