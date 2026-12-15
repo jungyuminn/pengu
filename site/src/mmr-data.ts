@@ -47,11 +47,13 @@ export async function fetchMmrIndex(season: MmrSeason = latestMmrSeason): Promis
   return index;
 }
 
-function recordFrom(score: unknown, games: unknown, wins: unknown): MmrRecord {
+function recordFrom(score: unknown, games: unknown, wins: unknown, icon?: unknown): MmrRecord {
   if (typeof score !== "number" || !Number.isSafeInteger(score) || !isCount(games) || !isCount(wins) || wins > games) {
     throw new Error("Invalid MMR score or record");
   }
-  return { score, games, wins };
+  if (icon === undefined) return { score, games, wins };
+  if (typeof icon !== "number" || !Number.isInteger(icon) || icon < 0) throw new Error("Invalid MMR record");
+  return { score, games, wins, profileIconId: icon };
 }
 
 export async function findMmr(index: MmrIndex, normalizedId: string, signal?: AbortSignal): Promise<MmrRecord | null> {
@@ -68,8 +70,8 @@ export async function findMmr(index: MmrIndex, normalizedId: string, signal?: Ab
   if (!isObject(shard)) throw new Error("Invalid MMR shard");
   if (!Object.hasOwn(shard, hash)) return null;
   const row = shard[hash];
-  if (!Array.isArray(row) || row.length !== 3) throw new Error("Invalid MMR record");
-  return recordFrom(row[0], row[1], row[2]);
+  if (!Array.isArray(row) || (row.length !== 3 && row.length !== 4)) throw new Error("Invalid MMR record");
+  return recordFrom(row[0], row[1], row[2], row[3]);
 }
 
 export type MmrLookupResult =

@@ -27,8 +27,8 @@
     />
     <link rel="stylesheet" href="./chrome.css?v=board-bar" />
     <link rel="stylesheet" href="./styles.css?v=aug-board" />
-    <link rel="stylesheet" href="./board.css?v=keep-all" />
-    <link rel="stylesheet" href="./mmr.css" />
+    <link rel="stylesheet" href="./board.css?v=grade-square" />
+    <link rel="stylesheet" href="./mmr.css?v=ladder-icon" />
     <link rel="stylesheet" href="./overlay-demo.css" />
     <link rel="stylesheet" href="./overlay-demo-motion.css" />
   </head>
@@ -67,7 +67,7 @@
                   </svg>
                 </a>
                 <a class="mode-item" role="menuitemradio" href="#mmr" data-page="mmr" aria-checked="false">
-                  <span data-i18n="nav.mmr">MMR 조회</span>
+                  <span data-i18n="nav.mmr">아수라장 전적 검색</span>
                   <svg class="theme-check" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
                     <path d="M5.5 13.2L10.8 18.8 20.2 4.8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" />
                   </svg>
@@ -292,8 +292,8 @@
       <section class="panel mmr-panel" id="mmr" hidden aria-labelledby="mmrTitle">
         <div class="section-head">
           <h2 id="mmrTitle" class="board-title">시즌3 아수라장 MMR 조회</h2>
-          <label class="mmr-season"><span data-i18n="mmr.season">시즌</span>
-            <select id="mmrSeason">
+          <label class="mmr-season">
+            <select id="mmrSeason" data-i18n-aria="mmr.season" aria-label="시즌">
               <option value="3" selected data-i18n="mmr.season.3">시즌3 (26.21부터)</option>
               <option value="2" data-i18n="mmr.season.2">시즌2 (26.12–26.20)</option>
               <option value="1" data-i18n="mmr.season.1">시즌1 (26.3–26.11)</option>
@@ -303,35 +303,38 @@
         </div>
         <div class="mmr-layout">
           <div class="mmr-card">
-            <form id="mmrForm" role="search" data-i18n-aria="mmr.form" aria-label="한국 서버 Riot ID 조회" novalidate>
-              <label for="mmrId">Riot ID</label>
+            <form id="mmrForm" role="search" data-i18n-aria="mmr.form" aria-label="한국 서버 전적 조회" novalidate>
               <div class="mmr-fields">
-                <input id="mmrId" type="search" required aria-describedby="mmrHint" data-i18n-placeholder="mmr.placeholder" placeholder="게임 이름#태그"
+                <input id="mmrId" type="search" required data-i18n-placeholder="mmr.placeholder" data-i18n-aria="mmr.placeholder" placeholder="게임 이름#태그" aria-label="게임 이름#태그"
                   autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="search" />
                 <button type="submit" data-i18n="mmr.search">조회</button>
               </div>
-              <p class="mmr-note" id="mmrHint" data-i18n="mmr.hint">게임 이름과 태그를 함께 입력해 주세요. 예: 펭구#KR1</p>
             </form>
-            <p class="mmr-meta" id="mmrMeta"></p>
             <p id="mmrStatus" role="status" aria-atomic="true"></p>
             <button type="button" id="mmrRetry" hidden data-i18n="mmr.retry">다시 시도</button>
             <div class="mmr-result" id="mmrResult" hidden>
-              <h4><bdi id="mmrPlayer"></bdi></h4>
-              <dl class="mmr-metrics">
-                <div><dt data-i18n="mmr.score">추정 MMR</dt><dd id="mmrScore"></dd></div>
-                <div><dt data-i18n="mmr.tier">추정 티어</dt><dd id="mmrTier"></dd></div>
-                <div><dt id="mmrGames"></dt><dd id="mmrRecord"></dd></div>
-              </dl>
-              <p class="mmr-note" id="mmrCaution" data-i18n="mmr.caution">수집된 경기가 10판 미만이라 추정치가 크게 달라질 수 있습니다.</p>
+              <div class="mmr-result-body">
+                <h4>
+                  <img id="mmrIcon" class="mmr-summoner-icon" hidden width="36" height="36" alt="" decoding="async" />
+                  <bdi id="mmrPlayer"></bdi>
+                </h4>
+                <dl class="mmr-metrics">
+                  <div><dt data-i18n="mmr.tier">티어</dt><dd id="mmrTier"></dd></div>
+                  <div><dt data-i18n="mmr.score">MMR</dt><dd id="mmrScore"></dd></div>
+                  <div><dt id="mmrGames" data-i18n="mmr.games">전적</dt><dd id="mmrRecord"></dd></div>
+                </dl>
+                <p class="mmr-note" id="mmrCaution" data-i18n="mmr.caution">수집된 경기가 10판 미만이라 점수가 크게 달라질 수 있습니다.</p>
+              </div>
             </div>
-            <p class="mmr-eyebrow" data-i18n="mmr.eyebrow">펭구지지 기준</p>
-            <h3 id="mmrLegendTitle" data-i18n="mmr.legend">점수별 추정 티어</h3>
+            <h3 id="mmrLegendTitle" data-i18n="mmr.legend">점수별 티어</h3>
             <dl class="mmr-legend" id="mmrLegend"></dl>
           </div>
           <aside class="mmr-card" aria-labelledby="mmrChallengerTitle">
-            <p class="mmr-eyebrow" data-i18n="mmr.top">시즌 상위</p>
-            <h3 id="mmrChallengerTitle">챌린저 300</h3>
-            <ol class="mmr-ladder" id="mmrChallenger"></ol>
+            <h3 id="mmrChallengerTitle">챌린저 300위</h3>
+            <div class="mmr-ladder-view" id="mmrLadderView">
+              <ol class="mmr-ladder" id="mmrChallenger"></ol>
+            </div>
+            <nav class="mmr-pager" id="mmrPager" hidden data-i18n-aria="mmr.pager" aria-label="챌린저 페이지"></nav>
           </aside>
         </div>
       </section>
@@ -366,6 +369,6 @@
         <button type="submit" class="mode-soon-ok" data-i18n="soon.close">닫기</button>
       </form>
     </dialog>
-    <script type="module" src="./main.js?v=jamo-cluster"></script>
+    <script type="module" src="./main.js?v=icon-fast"></script>
   </body>
 </html>

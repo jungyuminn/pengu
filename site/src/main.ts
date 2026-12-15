@@ -18,8 +18,10 @@ import {
 import { t } from "./copy.js";
 import { syncedLabel } from "./format.js";
 import { bindLocale } from "./locale-ui.js";
+import { bindNavMmr } from "./nav-mmr.js";
+import { bindSummonerIconCdn } from "./summoner-icon-cdn.js";
 import { localizedName, onLocaleChange } from "./locale.js";
-import { bindMmrPage } from "./mmr-page.js";
+import { bindMmrPage } from "./mmr-screen.js";
 import { bindModes } from "./modes.js";
 import { swapToPage } from "./page-swap.js";
 import { championIdFromHash, markNav, pageFromHash, patchFromSearch, type SitePage } from "./pages.js";
@@ -324,6 +326,8 @@ function relocalize(): void {
 async function start(): Promise<void> {
   bindTheme();
   bindLocale();
+  bindNavMmr();
+  bindSummonerIconCdn();
   onLocaleChange(relocalize);
   bindSoonDialog();
   bindModes();

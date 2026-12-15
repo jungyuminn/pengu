@@ -272,8 +272,7 @@ function matchRow(row, index) {
 function matchAugment(item) {
   const img = icon(item.iconUrl, item.name);
   if (!img) return "";
-  const text = [item.name, item.description].filter(Boolean).join("\n");
-  return `<span class="match-aug"${tipAttr(text)}>${img}</span>`;
+  return `<span class="match-aug"${namedHoverAttrs("augment", item)}>${img}</span>`;
 }
 
 function profileMark(url, name) {

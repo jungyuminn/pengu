@@ -10,6 +10,7 @@ export interface HomeMatchAssets {
   itemIcons: Map<string, string>;
   itemNames: Map<number, string>;
   itemTexts: Map<number, string>;
+  itemGolds: Map<number, number>;
   spellIcons: Map<string, string>;
 }
 
@@ -32,7 +33,7 @@ export interface HomeMatchPlayer {
   damage: number;
   cs: number;
   spells: Array<{ id: number; iconUrl: string | null }>;
-  items: Array<{ id: number; name: string; iconUrl: string | null; description: string | null }>;
+  items: Array<{ id: number; name: string; iconUrl: string | null; description: string | null; gold?: number | null }>;
   augments: Array<{ id: number; name: string; iconUrl: string | null; description: string | null }>;
 }
 
@@ -82,6 +83,7 @@ function toHomePlayer(
       name: id > 0 ? (assets.itemNames.get(id) ?? "") : "",
       iconUrl: id > 0 ? (assets.itemIcons.get(String(id)) ?? null) : null,
       description: id > 0 ? (assets.itemTexts.get(id) ?? null) : null,
+      gold: id > 0 ? (assets.itemGolds.get(id) ?? null) : null,
     })),
     augments: row.augmentIds.map((id) => ({
       id,

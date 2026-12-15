@@ -1,4 +1,5 @@
 import { t } from "./copy.js";
+import { ddragonCdn } from "./stats.js";
 
 export type MmrSeason = 0 | 1 | 2 | 3;
 export const latestMmrSeason: MmrSeason = 3;
@@ -64,8 +65,34 @@ export function majorTier(rank: string): string {
   return mmrTiers.find((tier) => rank === tier.name || rank.startsWith(`${tier.name} `))?.name ?? rank;
 }
 
+const EMBLEM_SLUG: Record<string, string> = {
+  아이언: "iron",
+  브론즈: "bronze",
+  실버: "silver",
+  골드: "gold",
+  플래티넘: "platinum",
+  에메랄드: "emerald",
+  다이아몬드: "diamond",
+  마스터: "master",
+  그랜드마스터: "grandmaster",
+  챌린저: "challenger",
+};
+
+export function rankedEmblemUrl(rank: string): string | null {
+  const slug = EMBLEM_SLUG[majorTier(rank)];
+  return slug
+    ? `https://raw.communitydragon.org/latest/plugins/rcp-fe-lol-shared-components/global/default/images/${slug}.png`
+    : null;
+}
+
 export interface MmrRecord {
   score: number;
   games: number;
   wins: number;
+  profileIconId?: number;
+}
+
+export function profileIconUrl(id: number | null | undefined, patch = ""): string | null {
+  if (id == null || !Number.isInteger(id) || id < 0) return null;
+  return `${ddragonCdn(patch)}/img/profileicon/${id}.png`;
 }

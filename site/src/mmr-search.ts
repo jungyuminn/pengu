@@ -19,6 +19,7 @@ export function createMmrSearch(
   let active: AbortController | null = null;
   let needsOpen = true;
   let last: string | null = null;
+  let published: string | null = null;
 
   async function run(raw: string | null): Promise<void> {
     active?.abort();
@@ -33,7 +34,11 @@ export function createMmrSearch(
       show(id === null ? { kind: "loading-index" } : { kind: "searching", id });
       const data = await (index ??= loadIndex(season));
       if (signal.aborted) return;
-      showIndex(data);
+      const stamp = `${data.season}:${data.generation}`;
+      if (published !== stamp) {
+        published = stamp;
+        showIndex(data);
+      }
       if (raw === null || id === null || normalized === null) {
         return show({ kind: data.ratedPlayers === 0 || data.games === 0 ? "empty" : "ready" });
       }

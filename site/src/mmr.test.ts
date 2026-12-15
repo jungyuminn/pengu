@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { latestMmrSeason, majorTier, mmrTiers, mmrTitle, normalizeRiotId, tierForScore } from "./mmr";
+import {
+  latestMmrSeason, majorTier, mmrTiers, mmrTitle, normalizeRiotId, profileIconUrl, rankedEmblemUrl, tierForScore,
+} from "./mmr";
 
 describe("MMR season heading", () => {
   it("defaults to season 3 and names earlier seasons without calling preseason season 0", () => {
@@ -7,6 +9,14 @@ describe("MMR season heading", () => {
     expect(mmrTitle(2)).toBe("시즌2 아수라장 MMR 조회");
     expect(mmrTitle(1)).toBe("시즌1 아수라장 MMR 조회");
     expect(mmrTitle(0)).toBe("프리시즌 아수라장 MMR 조회");
+  });
+});
+
+describe("summoner icon url", () => {
+  it("uses Data Dragon static pngs instead of Community Dragon latest", () => {
+    expect(profileIconUrl(29)).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/29.png");
+    expect(profileIconUrl(0)).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/0.png");
+    expect(profileIconUrl(null)).toBeNull();
   });
 });
 
@@ -35,6 +45,8 @@ describe("estimated MMR tiers", () => {
     expect(tierForScore(2400)).toBe("챌린저");
     expect(majorTier("실버 III")).toBe("실버");
     expect(majorTier("그랜드마스터")).toBe("그랜드마스터");
+    expect(rankedEmblemUrl("에메랄드 II")).toContain("/images/emerald.png");
+    expect(rankedEmblemUrl("챌린저")).toContain("/images/challenger.png");
   });
 
   it("uses the season's Master ladder cuts when the index provides them", () => {

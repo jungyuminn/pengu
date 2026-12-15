@@ -54,7 +54,7 @@ describe("buildHomeFeed", () => {
       new Map([[1001, "은색 증강 설명"]]),
     );
     expect(feed.account?.gameName).toBe("펭귄");
-    expect(feed.account?.iconUrl).toBe("https://cdn.communitydragon.org/latest/profile-icon/29");
+    expect(feed.account?.iconUrl).toBe("https://ddragon.leagueoflegends.com/cdn/16.23.1/img/profileicon/29.png");
     expect(feed.games).toBe(2);
     expect(feed.wins).toBe(1);
     expect(feed.winRate).toBe(50);

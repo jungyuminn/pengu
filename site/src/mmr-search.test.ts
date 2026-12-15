@@ -32,6 +32,8 @@ describe("MMR search lifecycle", () => {
     await search.open();
     expect(states.at(-1)).toEqual({ kind: "found", id: "<펭 구>＃K R1", record });
     expect(load).toHaveBeenCalledTimes(1);
+    await search.submit("다른#KR1");
+    expect(meta).toHaveBeenCalledTimes(1);
     expect(api).not.toHaveBeenCalled();
   });
 

@@ -15,6 +15,7 @@ describe("toHomePlayers", () => {
         itemIcons: new Map([["3006", "boot.png"]]),
         itemNames: new Map([[3006, "광전사의 군화"]]),
         itemTexts: new Map([[3006, "공격 속도가 증가합니다."]]),
+        itemGolds: new Map([[3006, 1100]]),
         spellIcons: new Map([["4", "flash.png"]]),
       },
     );
@@ -26,6 +27,7 @@ describe("toHomePlayers", () => {
       name: "광전사의 군화",
       iconUrl: "boot.png",
       description: "공격 속도가 증가합니다.",
+      gold: 1100,
     });
     expect(players[0]?.spells[0]?.iconUrl).toBe("flash.png");
     expect(players[0]?.augments[0]).toEqual({ id: 1001, name: "은1", iconUrl: "a.png", description: "설명" });
@@ -114,6 +116,7 @@ function emptyAssets() {
     itemIcons: new Map<string, string>(),
     itemNames: new Map<number, string>(),
     itemTexts: new Map<number, string>(),
+    itemGolds: new Map<number, number>(),
     spellIcons: new Map<string, string>(),
   };
 }

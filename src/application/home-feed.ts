@@ -81,6 +81,7 @@ export function buildHomeFeed(
   spellIcons: Map<string, string> = new Map(),
   itemNames: Map<number, string> = new Map(),
   itemTexts: Map<number, string> = new Map(),
+  itemGolds: Map<number, number> = new Map(),
 ): HomeFeed {
   const champions = snapshot?.champions ?? [];
   const augments = snapshot?.augments ?? [];
@@ -88,7 +89,7 @@ export function buildHomeFeed(
   const record = seasonMayhemRecord(profile?.record?.length ? profile.record : matches);
   const seasonGames = seasonMayhemMatches(matches);
   const wins = record.filter((row) => row.win).length;
-  const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, spellIcons };
+  const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, itemGolds, spellIcons };
 
   return {
     patch: snapshot?.patch ?? "",
@@ -124,8 +125,9 @@ export function hydrateHomeMatch(
   spellIcons: Map<string, string> = new Map(),
   itemNames: Map<number, string> = new Map(),
   itemTexts: Map<number, string> = new Map(),
+  itemGolds: Map<number, number> = new Map(),
 ): HomeMatch {
-  const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, spellIcons };
+  const assets: HomeMatchAssets = { augmentIcons, augmentTexts, itemIcons, itemNames, itemTexts, itemGolds, spellIcons };
   const listed = listedMatch(match, profile, snapshot?.champions ?? [], snapshot?.augments ?? [], assets);
   return {
     ...listed,

@@ -85,7 +85,12 @@ describe("MMR shard lookup", () => {
     await expect(findMmr({ ...index, buckets: [11] }, id)).rejects.toThrow("404");
   });
 
-  it.each([[100, 1, 2], [100, -1, 0], ["100", 3, 0], [1200], null].map((row) => ({ row })))(
+  it("keeps an optional summoner icon from a 4-tuple shard row", async () => {
+    request({ [hash]: [1950, 7, 4, 29] });
+    await expect(findMmr(index, id)).resolves.toEqual({ score: 1950, games: 7, wins: 4, profileIconId: 29 });
+  });
+
+  it.each([[100, 1, 2], [100, -1, 0], ["100", 3, 0], [1200], [100, 1, 0, -1], null].map((row) => ({ row })))(
     "treats a damaged matching row as an error, not a missing account (%j)", async ({ row }) => {
       request({ [hash]: row });
       await expect(findMmr(index, id)).rejects.toThrow();
