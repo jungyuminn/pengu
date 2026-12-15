@@ -7,6 +7,7 @@ export interface ChallengerRow {
   games: number;
   wins: number;
   id?: string;
+  icon?: number;
 }
 
 export function rankLadder(ratings: Map<string, MmrRating>) {
@@ -25,11 +26,15 @@ export function ladderCuts(ranked: readonly { score: number }[]): MmrApex | unde
 export function challengerRows(
   ranked: readonly { ref: string; score: number; games: number; wins: number }[],
   labels: Map<string, string>,
+  icons?: ReadonlyMap<string, number>,
 ): ChallengerRow[] {
   return ranked.slice(0, CHALLENGER_SIZE).map((row, i) => {
     const id = labels.get(row.ref);
+    const icon = icons?.get(row.ref);
     return {
-      rank: i + 1, score: row.score, games: row.games, wins: row.wins, ...(id && { id }),
+      rank: i + 1, score: row.score, games: row.games, wins: row.wins,
+      ...(id && { id }),
+      ...(icon != null ? { icon } : {}),
     };
   });
 }

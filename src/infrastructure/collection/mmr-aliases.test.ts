@@ -55,6 +55,21 @@ describe("LCU public Riot IDs", () => {
     payload.players[1].riotId = { gameName: "보존", tagLine: null };
     expect(parseMatchSample(payload)).toEqual(game);
   });
+
+  it("keeps a summoner icon from the identity or participant", () => {
+    const named = sample(11, [{ puuid: "a", gameName: "펭구", tagLine: "KR1", profileIconId: 29 }]);
+    expect(named.players[0].profileIconId).toBe(29);
+    expect(parseMatchSample(JSON.parse(JSON.stringify(named))).players[0].profileIconId).toBe(29);
+    const fromRow = lcuSample({
+      platformId: "KR", queueId: 2400, gameMode: "KIWI", gameId: 12, gameVersion: "16.23.1",
+      participants: Array.from({ length: 10 }, (_, i) => ({
+        participantId: i + 1, teamId: i < 5 ? 100 : 200, championId: i + 1, profileIcon: i === 0 ? 7 : undefined,
+        stats: { win: i < 5, playerAugment1: 0 },
+      })),
+      participantIdentities: [{ participantId: 1, player: { puuid: "a", gameName: "펭구", tagLine: "KR1" } }],
+    }).sample;
+    expect(fromRow.players[0].profileIconId).toBe(7);
+  });
 });
 
 describe.skipIf(!sqlite)("persistent MMR aliases", () => {
@@ -69,7 +84,7 @@ describe.skipIf(!sqlite)("persistent MMR aliases", () => {
     ]);
     expect(ingestMatchSample(store, named)).toBe("duplicate");
     expect(db.prepare("SELECT * FROM mmr_aliases").all()).toEqual([{
-      account_ref: accountRef("a"), game_name: "가 나", tag_line: "사용자", game_id: 100,
+      account_ref: accountRef("a"), game_name: "가 나", tag_line: "사용자", game_id: 100, profile_icon: null,
     }]);
     expect(db.prepare("PRAGMA user_version").get()?.user_version).toBe(14);
     expect(store.patchGames("16.23")).toBe(1);
@@ -158,5 +173,19 @@ describe.skipIf(!sqlite)("persistent MMR aliases", () => {
     source.store.addMatch(sample(30, [{ puuid: "a" }]), "16.23");
     expect(dest.store.importNewMatches(source.file)).toEqual({ added: 1, skipped: 1 });
     expect(dest.db.prepare("SELECT COUNT(*) AS n FROM mmr_aliases").get()?.n).toBe(2);
+  });
+
+  it("stores a summoner icon and fills a missing one on the same game without renaming", () => {
+    const { store, db } = database();
+    store.addMatch(sample(10, [{ puuid: "a", gameName: "펭구", tagLine: "KR1" }]), "16.23");
+    expect(db.prepare("SELECT profile_icon FROM mmr_aliases").get()?.profile_icon).toBeNull();
+    const named = sample(10, [{ puuid: "a", gameName: "다른이름", tagLine: "XYZ", profileIconId: 29 }]);
+    expect(ingestMatchSample(store, named)).toBe("duplicate");
+    expect(db.prepare("SELECT game_name, tag_line, profile_icon FROM mmr_aliases").all()).toEqual([{
+      game_name: "펭구", tag_line: "KR1", profile_icon: 29,
+    }]);
+    store.addMatch(sample(20, [{ puuid: "a", gameName: "새이름", tagLine: "ABC", profileIconId: 7 }]), "16.23");
+    expect(db.prepare("SELECT game_name, profile_icon FROM mmr_aliases").get())
+      .toEqual({ game_name: "새이름", profile_icon: 7 });
   });
 });

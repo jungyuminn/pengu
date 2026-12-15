@@ -1,6 +1,7 @@
 import { createHash } from "crypto";
 import { InvalidSample, type MatchSample, type SamplePlayer } from "../../domain/collection-match";
 import { observedRiotId } from "../../domain/mmr-aliases";
+import { profileIconId } from "../../domain/profile-icon";
 import { augmentSlotsOf, itemSlotsOf, spellSlotsOf, type LcuGame } from "../lcu/match-mapper";
 
 export function accountRef(puuid: string): string {
@@ -16,7 +17,7 @@ export function lcuSample(raw: unknown, owner?: string) {
     throw new InvalidSample("identities");
   }
   const accounts = new Set<string>();
-  const byParticipant = new Map<number, Pick<SamplePlayer, "account" | "riotId">>();
+  const byParticipant = new Map<number, Pick<SamplePlayer, "account" | "riotId" | "profileIconId">>();
   for (const identity of game.participantIdentities ?? []) {
     const puuid = identity?.player?.puuid;
     const participantId = identity?.participantId;
@@ -24,7 +25,12 @@ export function lcuSample(raw: unknown, owner?: string) {
       const ref = accountRef(puuid.trim());
       accounts.add(ref);
       const riotId = observedRiotId(identity.player);
-      byParticipant.set(participantId, riotId ? { account: ref, riotId } : { account: ref });
+      const icon = profileIconId(identity.player?.profileIconId ?? identity.player?.profileIcon);
+      byParticipant.set(participantId, {
+        account: ref,
+        ...(riotId ? { riotId } : {}),
+        ...(icon != null ? { profileIconId: icon } : {}),
+      });
     }
   }
   if (owner && !accounts.has(owner)) throw new InvalidSample("owner-unverified");
@@ -41,12 +47,15 @@ export function lcuSample(raw: unknown, owner?: string) {
       if (slots.every(value => value == null)) throw new InvalidSample("augment-data-missing");
       const win = typeof stats.win === "string" ? stats.win.toLowerCase() : stats.win;
       if (![true, false, "win", "fail", "loss", "lose"].includes(win ?? "")) throw new InvalidSample("outcome");
+      const identity = byParticipant.get(row.participantId ?? 0);
+      const icon = identity?.profileIconId ?? profileIconId(row.profileIconId ?? row.profileIcon);
       return {
         participantId: row.participantId ?? 0,
         teamId: row.teamId ?? 0,
         championId: row.championId ?? 0,
         win: win === true || win === "win",
-        ...(byParticipant.get(row.participantId ?? 0) ?? { account: null }),
+        ...(identity ?? { account: null }),
+        ...(icon != null ? { profileIconId: icon } : {}),
         augments: slots.map(value => value == null || value === 0 ? null : value),
         items: itemSlotsOf(stats).map(value => {
           const id = Number(value);

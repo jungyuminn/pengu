@@ -35,6 +35,8 @@ interface LcuPlayer {
   summonerName?: string;
   displayName?: string;
   tagLine?: string;
+  profileIcon?: number;
+  profileIconId?: number;
 }
 
 export interface LcuParticipant {
@@ -42,6 +44,8 @@ export interface LcuParticipant {
   puuid?: string;
   teamId?: number;
   championId?: number;
+  profileIcon?: number;
+  profileIconId?: number;
   spell1Id?: number;
   spell2Id?: number;
   stats?: LcuStats;

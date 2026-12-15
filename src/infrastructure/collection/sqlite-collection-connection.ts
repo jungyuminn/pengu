@@ -1,7 +1,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { DEFAULT_SCOPE_INTERVAL_MS, FALLBACK_SCOPE_INTERVAL_MS } from "../../domain/collection-scope";
 import { MMR_ACCOUNT_LINK_SCHEMA } from "./mmr-account-links";
-import { MMR_ALIAS_SCHEMA } from "./mmr-aliases";
+import { ensureMmrAliasColumns, MMR_ALIAS_SCHEMA } from "./mmr-aliases";
 import {
   backfillItemRates, backfillMatchClusters, backfillRates, backfillSpellRates,
   dropTrioRates, hasItemRates, hasMatchClusters, hasRateTables, hasSpellRates,
@@ -62,6 +62,7 @@ export abstract class SqliteCollectionConnection {
       this.db.exec(
         "PRAGMA busy_timeout=180000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA cache_size=-131072; PRAGMA temp_store=MEMORY",
       );
+      ensureMmrAliasColumns(this.db);
       const hasInterval = this.hasColumn("lcu_limit", "interval_ms");
       const hasAccount = this.hasColumn("players", "account_ref");
       const hasKindIndex = this.hasIndex("pending_kind");

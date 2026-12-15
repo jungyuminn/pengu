@@ -22,7 +22,7 @@ describe("HttpPublishedMmr", () => {
         });
       }
       if (url.endsWith(`/mmr-data/s3/g1/${prefix}.json`)) {
-        return Response.json({ [digest]: [1642, 40, 22] });
+        return Response.json({ [digest]: [1642, 40, 22, 29] });
       }
       return new Response("missing", { status: 404 });
     }) as typeof fetch);

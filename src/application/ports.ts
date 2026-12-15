@@ -124,6 +124,7 @@ export interface GearNameIndex {
   itemById: Map<number, string>;
   itemByName: Map<string, string>;
   itemTextById: Map<number, string>;
+  itemGoldById?: Map<number, number>;
   spellById: Map<number, string>;
   spellByName: Map<string, string>;
 }

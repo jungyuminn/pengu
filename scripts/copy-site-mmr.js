@@ -1,6 +1,26 @@
+const { createHash } = require("node:crypto");
 const fs = require("node:fs");
 const { homedir } = require("node:os");
 const path = require("node:path");
+
+function withShardIcons(board, shardDir) {
+  if (!Array.isArray(board)) return board;
+  const cache = new Map();
+  return board.map((row) => {
+    if (!row || typeof row !== "object" || !row.id || row.icon != null) return row;
+    const digest = createHash("sha256").update(row.id).digest("hex");
+    const name = `${digest.slice(0, 2)}.json`;
+    let shard = cache.get(name);
+    if (!shard) {
+      const file = path.join(shardDir, name);
+      shard = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+      cache.set(name, shard);
+    }
+    const rec = shard[digest];
+    const icon = Array.isArray(rec) ? rec[3] : undefined;
+    return typeof icon === "number" && Number.isInteger(icon) && icon >= 0 ? { ...row, icon } : row;
+  });
+}
 
 module.exports = function copySiteMmr(dist, required) {
   const src = process.env.PENGU_MMR_DATA || path.join(process.env.LOCALAPPDATA || homedir(), "PenguCollector", "mmr-public");
@@ -24,7 +44,11 @@ module.exports = function copySiteMmr(dist, required) {
       const name = `${id.toString(16).padStart(2, "0")}.json`;
       fs.copyFileSync(path.join(source, name), path.join(dest, index.generation, name));
     }
-    fs.copyFileSync(path.join(source, "challenger.json"), path.join(dest, index.generation, "challenger.json"));
+    const board = JSON.parse(fs.readFileSync(path.join(source, "challenger.json"), "utf8"));
+    fs.writeFileSync(
+      path.join(dest, index.generation, "challenger.json"),
+      JSON.stringify(withShardIcons(board, source)),
+    );
     fs.writeFileSync(path.join(dest, "index.json"), contents);
   }
 };

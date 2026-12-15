@@ -11,6 +11,7 @@ export interface SamplePlayer {
   win: boolean;
   account: string | null;
   riotId?: RiotId;
+  profileIconId?: number;
   augments: (number | null)[];
   items: (number | null)[];
   spells: (number | null)[];

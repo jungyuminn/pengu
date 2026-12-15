@@ -10,6 +10,8 @@ interface GqParticipant {
   puuid?: string;
   riotIdGameName?: string;
   riotIdTagline?: string;
+  profileIcon?: number;
+  profileIconId?: number;
   items?: unknown[];
   playerAugments?: unknown[];
   summonerSpells?: unknown[];
@@ -54,6 +56,7 @@ function asLcuGame(match: GqMatch): LcuGame {
         puuid: row.puuid,
         gameName: row.riotIdGameName,
         tagLine: row.riotIdTagline,
+        profileIconId: row.profileIconId ?? row.profileIcon,
       },
     })),
     participants: rows.map(row => ({

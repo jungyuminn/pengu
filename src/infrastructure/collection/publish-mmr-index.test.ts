@@ -19,15 +19,15 @@ describe.skipIf(!sqlite)("published MMR: database to site lookup", () => {
     try {
       db.exec(`CREATE TABLE matches(platform,game_id,patch,PRIMARY KEY(platform, game_id));
         CREATE TABLE players(platform,game_id,participant,team,champion,win,account_ref);
-        CREATE TABLE mmr_aliases(account_ref,game_name,tag_line,game_id)`);
+        CREATE TABLE mmr_aliases(account_ref,game_name,tag_line,game_id,profile_icon)`);
       db.prepare("INSERT INTO matches VALUES(?,?,?)").run("KR", id, "16.21");
       db.prepare("INSERT INTO matches VALUES(?,?,?)").run("KR", id - 10, "16.20");
       for (let i = 0; i < 10; i++) db.prepare("INSERT INTO players VALUES(?,?,?,?,?,?,?)")
         .run("KR", id, i + 1, i < 5 ? 100 : 200, i + 1, Number(i < 5), `ref${i}`);
       db.prepare("INSERT INTO players SELECT platform,?,participant,team,champion,1-win,account_ref FROM players").run(id-10);
-      const add = db.prepare("INSERT INTO mmr_aliases VALUES(?,?,?,?)");
-      add.run("ref5", "펭 구", "Kr1", id - 4);
-      add.run("ref0", "펭구", "KR1", id);
+      const add = db.prepare("INSERT INTO mmr_aliases(account_ref,game_name,tag_line,game_id,profile_icon) VALUES(?,?,?,?,?)");
+      add.run("ref5", "펭 구", "Kr1", id - 4, null);
+      add.run("ref0", "펭구", "KR1", id, 29);
       const privateDir = join(dir, "test-private");
       mkdirSync(join(dir, "s3"));
       const live = join(dir, "s3", "index.json");
@@ -42,7 +42,7 @@ describe.skipIf(!sqlite)("published MMR: database to site lookup", () => {
       const release = join(dir, "releases", index.generation);
       const board = JSON.parse(readFileSync(join(release, "s3", "challenger.json"), "utf8"));
       expect(board).toHaveLength(10);
-      expect(board[0]).toMatchObject({ rank: 1, id: "펭구#kr1" });
+      expect(board[0]).toMatchObject({ rank: 1, id: "펭구#kr1", icon: 29 });
       expect(JSON.stringify(board)).not.toMatch(/ref\d/);
       vi.stubGlobal("fetch", (url: string) => {
         const [season, generation, filename] = url.slice("/mmr-data/".length).split("/");
@@ -51,7 +51,7 @@ describe.skipIf(!sqlite)("published MMR: database to site lookup", () => {
       });
       const name = normalizeRiotId("펭 구＃kr1")!;
       const found = await findMmr(index as MmrIndex, name);
-      expect(found).toMatchObject({ games: 1, wins: 1 });
+      expect(found).toMatchObject({ games: 1, wins: 1, profileIconId: 29 });
       const key = createHash("sha256").update(name).digest("hex");
       const shard = readFileSync(join(release,"s3",`${key.slice(0, 2)}.json`), "utf8");
       expect(shard).not.toMatch(/ref0|펭구/);

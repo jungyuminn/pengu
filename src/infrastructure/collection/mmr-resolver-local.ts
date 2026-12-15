@@ -1,6 +1,7 @@
 import { setTimeout as wait } from "node:timers/promises";
 import { isScopePuuid } from "../../domain/collection-scope";
 import { observedRiotId } from "../../domain/mmr-aliases";
+import { profileIconId } from "../../domain/profile-icon";
 import { parseRiotId, riotIdKey, type RiotId } from "../../domain/riot-id";
 import { readLockfile, type Lockfile } from "../lcu/lockfile";
 import { LcuHttpError, lcuRequest } from "../lcu/request";
@@ -21,12 +22,18 @@ export function resolverRiotId(raw: string): RiotId {
 
 function identity(raw: unknown) {
   if (Array.isArray(raw)) raw = raw.length === 1 ? raw[0] : null;
-  const id = observedRiotId(raw && typeof raw === "object" && "alias" in raw ? raw.alias : raw);
-  const puuid = (raw as { puuid?: unknown } | null)?.puuid;
-  if (!id || typeof puuid !== "string" || !isScopePuuid(puuid.trim()) || /^0(?:-?0)*$/.test(puuid.trim())) {
+  const row = raw && typeof raw === "object" ? raw as Record<string, unknown> : null;
+  const id = observedRiotId(row && "alias" in row ? row.alias : row);
+  const puuid = row?.puuid;
+  if (!row || !id || typeof puuid !== "string" || !isScopePuuid(puuid.trim()) || /^0(?:-?0)*$/.test(puuid.trim())) {
     throw new Error("LCU가 완전한 현재 계정 정보를 반환하지 않았습니다.");
   }
-  return { id, ref: accountRef(puuid.trim()) };
+  const alias = row.alias && typeof row.alias === "object" ? row.alias as Record<string, unknown> : null;
+  return {
+    id,
+    ref: accountRef(puuid.trim()),
+    profileIconId: profileIconId(row.profileIconId ?? row.profileIcon ?? alias?.profileIconId ?? alias?.profileIcon),
+  };
 }
 
 export class LocalMmrResolver {
@@ -97,7 +104,7 @@ export class LocalMmrResolver {
       signal.throwIfAborted();
       const live = identity(response);
       if (riotIdKey(requested) !== riotIdKey(live.id)) return { state: "retry" };
-      const linked = this.store.promote(live.ref, live.id);
+      const linked = this.store.promote(live.ref, live.id, live.profileIconId);
       onVerified?.(linked);
       // Local --link can promote an alias before the first snapshot is available.
       const results = seasonResults(this.root, generation ?? currentGeneration(this.root), live.ref);

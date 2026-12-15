@@ -1,8 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { profileIconId } from "../../domain/profile-icon";
 import type { RiotId } from "../../domain/riot-id";
-import { MMR_ALIAS_SCHEMA } from "./mmr-aliases";
+import { ensureMmrAliasColumns, MMR_ALIAS_SCHEMA } from "./mmr-aliases";
 
 type Season = "0" | "1" | "2" | "3";
 export type SeasonResults = Partial<Record<Season, [number, number, number]>>;
@@ -93,7 +94,7 @@ export class ResolverStore {
     this.db.prepare("UPDATE lcu_limit SET blocked_until=MAX(blocked_until,?) WHERE id=1").run(until);
   }
 
-  promote(ref: string, id: RiotId): boolean {
+  promote(ref: string, id: RiotId, icon?: number | null): boolean {
     const db = this.db;
     db.exec("BEGIN IMMEDIATE");
     try {
@@ -101,17 +102,22 @@ export class ResolverStore {
         WHERE account_ref=? AND platform='KR' AND game_id>0 ORDER BY game_id DESC LIMIT 1`).get(ref)?.game_id;
       if (typeof game === "number") {
         if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='mmr_aliases'").get()) db.exec(MMR_ALIAS_SCHEMA);
+        ensureMmrAliasColumns(db);
         // A reassigned exact name can have a newer (or tied) historical game on
         // its previous owner. Retire that obsolete alias, not anybody's ratings.
         db.prepare(`DELETE FROM mmr_aliases WHERE game_name=? COLLATE NOCASE
           AND tag_line=? COLLATE NOCASE AND account_ref<>?`).run(id.gameName, id.tagLine, ref);
         // Live identity supersedes the historical name even at the SAME game ID.
         // Never invent a newer match, and don't rewrite an identical confirmation.
-        db.prepare(`INSERT INTO mmr_aliases(account_ref,game_name,tag_line,game_id) VALUES(?,?,?,?)
+        const profileIcon = profileIconId(icon);
+        db.prepare(`INSERT INTO mmr_aliases(account_ref,game_name,tag_line,game_id,profile_icon) VALUES(?,?,?,?,?)
           ON CONFLICT(account_ref) DO UPDATE SET game_name=excluded.game_name,tag_line=excluded.tag_line,
-          game_id=excluded.game_id WHERE excluded.game_id>=mmr_aliases.game_id AND
-          (game_id<>excluded.game_id OR game_name<>excluded.game_name OR tag_line<>excluded.tag_line)`)
-          .run(ref, id.gameName, id.tagLine, game);
+          game_id=excluded.game_id, profile_icon=COALESCE(excluded.profile_icon, mmr_aliases.profile_icon)
+          WHERE excluded.game_id>=mmr_aliases.game_id AND
+          (game_id<>excluded.game_id OR game_name<>excluded.game_name OR tag_line<>excluded.tag_line
+           OR (excluded.profile_icon IS NOT NULL
+             AND (profile_icon IS NULL OR profile_icon<>excluded.profile_icon)))`)
+          .run(ref, id.gameName, id.tagLine, game, profileIcon);
       }
       db.exec("COMMIT");
       return typeof game === "number";

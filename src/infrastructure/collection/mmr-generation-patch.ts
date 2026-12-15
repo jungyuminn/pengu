@@ -8,7 +8,7 @@ import { GRANDMASTER_SIZE } from "../../domain/mayhem-ranks";
 import type { MayhemSeason } from "../../domain/mayhem-seasons";
 import { challengerRows, ladderCuts } from "./mmr-challenger";
 import type { MmrCheckpoint } from "./mmr-checkpoint";
-import type { currentMmrNames } from "./mmr-season-files";
+import { publishedMmrRow, type currentMmrNames } from "./mmr-season-files";
 
 type Names = ReturnType<typeof currentMmrNames>;
 
@@ -71,17 +71,19 @@ export function patchSeasonRelease(
   };
   let players = Number(prev.players) || 0;
   const labels = new Map<string, string>();
-  for (const [id, { ref }] of names) {
+  const icons = new Map<string, number>();
+  for (const [id, { ref, icon }] of names) {
     const account = ref && remapMmrAccount(ref, canonical);
     if (!account) continue;
     if (!labels.has(account)) labels.set(account, id);
+    if (icon != null && !icons.has(account)) icons.set(account, icon);
     if (!touched.has(account)) continue;
     const rating = ratingFromSkill(touched.get(account)!);
     const digest = createHash("sha256").update(id).digest("hex");
     const i = parseInt(digest.slice(0, 2), 16);
     const shard = shardOf(i);
     if (!Object.prototype.hasOwnProperty.call(shard, digest)) players++;
-    shard[digest] = [rating.score, rating.games, rating.wins];
+    shard[digest] = publishedMmrRow(rating, icon);
     buckets.add(i);
   }
   for (const [i, shard] of dirty) {
@@ -89,7 +91,7 @@ export function patchSeasonRelease(
   }
   const ranked = checkpoint.topLadder(season, GRANDMASTER_SIZE);
   const apex = ladderCuts(ranked);
-  writeFileSync(join(dir, "challenger.json"), JSON.stringify(challengerRows(ranked, labels)));
+  writeFileSync(join(dir, "challenger.json"), JSON.stringify(challengerRows(ranked, labels, icons)));
   const index = {
     version: 1 as const,
     generation,

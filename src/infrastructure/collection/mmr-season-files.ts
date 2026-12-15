@@ -5,17 +5,23 @@ import type { DatabaseSync } from "node:sqlite";
 import { remapMmrAccount } from "../../domain/mmr-account-links";
 import { mmrAliasSearchKey } from "../../domain/mmr-aliases";
 import type { MmrRating } from "../../domain/mayhem-mmr";
+import { profileIconId } from "../../domain/profile-icon";
 import type { MayhemSeason } from "../../domain/mayhem-seasons";
 import { challengerRows, ladderCuts, rankLadder } from "./mmr-challenger";
 
+export function publishedMmrRow(rating: MmrRating, icon?: number | null): number[] {
+  return icon == null ? [rating.score, rating.games, rating.wins] : [rating.score, rating.games, rating.wins, icon];
+}
+
 export function currentMmrNames(db: DatabaseSync) {
-  const newest = new Map<string, { game: number; ref: string | null }>();
+  const newest = new Map<string, { game: number; ref: string | null; icon: number | null }>();
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='mmr_aliases'").get()) return newest;
-  for (const row of db.prepare("SELECT account_ref, game_name, tag_line, game_id FROM mmr_aliases").iterate()) {
+  for (const row of db.prepare("SELECT * FROM mmr_aliases").iterate()) {
     const key = mmrAliasSearchKey(row.game_name, row.tag_line);
     if (!key) continue;
     const previous = newest.get(key), game = Number(row.game_id);
-    if (!previous || game > previous.game) newest.set(key, { game, ref: String(row.account_ref) });
+    const icon = profileIconId(row.profile_icon);
+    if (!previous || game > previous.game) newest.set(key, { game, ref: String(row.account_ref), icon });
     else if (game === previous.game && previous.ref !== row.account_ref) previous.ref = null;
   }
   return newest;
@@ -39,14 +45,16 @@ export function writeSeason(dir: string, generation: string, season: MayhemSeaso
     insert.run(from, season, r.score, r.games, r.wins);
   }
   const labels = new Map<string, string>();
+  const icons = new Map<string, number>();
   const shards: Record<string, number[]>[] = Array.from({ length: 256 }, () => ({}));
-  for (const [id, { ref }] of names) {
+  for (const [id, { ref, icon }] of names) {
     const account = ref && remapMmrAccount(ref, canonical);
     const r = account && ratings.get(account);
     if (!r || !account) continue;
     if (!labels.has(account)) labels.set(account, id);
+    if (icon != null && !icons.has(account)) icons.set(account, icon);
     const digest = createHash("sha256").update(id).digest("hex");
-    shards[parseInt(digest.slice(0, 2), 16)][digest] = [r.score, r.games, r.wins];
+    shards[parseInt(digest.slice(0, 2), 16)][digest] = publishedMmrRow(r, icon);
     players++;
   }
   const buckets: number[] = [];
@@ -57,7 +65,7 @@ export function writeSeason(dir: string, generation: string, season: MayhemSeaso
   }
   const ranked = rankLadder(ratings);
   const apex = ladderCuts(ranked);
-  writeFileSync(join(dir, "challenger.json"), JSON.stringify(challengerRows(ranked, labels)));
+  writeFileSync(join(dir, "challenger.json"), JSON.stringify(challengerRows(ranked, labels, icons)));
   const index = { version: 1 as const, generation, season, shards: 256 as const, players,
     ratedPlayers: ratings.size, games: appearances / 10, updatedAt, buckets, ...(apex && { apex }) };
   writeFileSync(join(dir, "index.json"), JSON.stringify(index));

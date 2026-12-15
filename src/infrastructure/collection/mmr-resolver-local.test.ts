@@ -47,7 +47,7 @@ function fixture() {
   played.run("KR", 50, a);
   played.run("JP", 100, a);
   played.run("KR", 87, b);
-  const alias = db.prepare("INSERT INTO mmr_aliases VALUES(?,?,?,?)");
+  const alias = db.prepare("INSERT INTO mmr_aliases(account_ref,game_name,tag_line,game_id) VALUES(?,?,?,?)");
   alias.run(a, "옛이름", "OLD", 50);
   alias.run(b, "가 나", "KR1", 87);
   const store = new ResolverStore(file);
@@ -67,13 +67,20 @@ describe.skipIf(!sqlite)("on-demand MMR identity resolution", () => {
     expect(request.mock.calls).toEqual([[{ port: 1, password: "fixture" },
       "/lol-summoner/v1/alias/lookup?" + new URLSearchParams({ gameName: "가 나", tagLine: "kr1" }), { timeoutMs: 6_000 }]]);
     expect(db.prepare("SELECT * FROM mmr_aliases").all()).toEqual([
-      { account_ref: a, game_name: "가 나", tag_line: "Kr1", game_id: 50 },
+      { account_ref: a, game_name: "가 나", tag_line: "Kr1", game_id: 50, profile_icon: null },
     ]);
     db.exec(`CREATE TRIGGER forbid_rewrites BEFORE UPDATE ON mmr_aliases
       BEGIN SELECT RAISE(ABORT,'rewrote an identical alias'); END;`);
     expect(await local.resolve(asked, "g1", signal)).toEqual(expected);
     expect(db.prepare("SELECT done FROM jobs").get()?.done).toBe(2);
     expect(db.prepare("SELECT COUNT(*) AS n FROM players").get()?.n).toBe(3);
+  });
+
+  it("stores a summoner icon from the live LCU identity", async () => {
+    const { db, request, local } = fixture();
+    request.mockResolvedValue({ ...canonical, profileIconId: 29 });
+    expect((await local.resolve(asked, "g1", signal)).state).toBe("found");
+    expect(db.prepare("SELECT profile_icon FROM mmr_aliases WHERE account_ref=?").get(a)?.profile_icon).toBe(29);
   });
 
   it.each([

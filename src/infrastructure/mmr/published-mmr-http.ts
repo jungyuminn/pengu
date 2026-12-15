@@ -70,7 +70,7 @@ function isCount(value: unknown): value is number {
 }
 
 function ratingFrom(row: unknown): MmrRating | null {
-  if (!Array.isArray(row) || row.length !== 3) return null;
+  if (!Array.isArray(row) || (row.length !== 3 && row.length !== 4)) return null;
   const [score, games, wins] = row;
   if (typeof score !== "number" || !Number.isSafeInteger(score) || !isCount(games) || !isCount(wins) || wins > games) {
     return null;
